@@ -1,0 +1,307 @@
+import {
+  defaultJoint,
+  fingerPlan,
+  isPin,
+  screwHeights,
+  validateButtScrew,
+  type Joint,
+} from "./joint";
+
+export type MeasureMode = "outer" | "inner";
+
+export type CrateDims = {
+  width: number;
+  height: number;
+  depth: number;
+  wall: number;
+};
+
+export function toOuterDims(dims: CrateDims, mode: MeasureMode, lid = false): CrateDims {
+  if (mode === "outer") {
+    return dims;
+  }
+
+  return {
+    width: dims.width + 2 * dims.wall,
+    depth: dims.depth + 2 * dims.wall,
+    height: dims.height + dims.wall + (lid ? dims.wall : 0),
+    wall: dims.wall,
+  };
+}
+
+export type CratePartName = "floor" | "left" | "right" | "front" | "back" | "lid";
+
+export type CratePart = {
+  name: CratePartName;
+  size: { x: number; y: number; z: number };
+  position: { x: number; y: number; z: number };
+};
+
+export type Fastener = {
+  position: { x: number; y: number; z: number };
+  radius: number;
+  length: number;
+  axis: "x" | "y" | "z";
+};
+
+export type CrateResult =
+  | { ok: true; parts: CratePart[]; solids: CratePart[]; fasteners: Fastener[] }
+  | { ok: false; error: string };
+
+function boxFingers(args: {
+  name: CratePartName;
+  startWithPin: boolean;
+  count: number;
+  fingerH: number;
+  wallBottom: number;
+  wall: number;
+  wallHeight: number;
+  wallY: number;
+  axis: "left-right" | "front-back";
+  x: number;
+  z: number;
+  span: number;
+}): CratePart[] {
+  const { name, count, fingerH, wallBottom, wall, wallHeight, wallY, axis, x, z, span } = args;
+  const solids: CratePart[] = [];
+  const centerSpan = span - 2 * wall;
+
+  if (axis === "left-right") {
+    solids.push({
+      name,
+      size: { x: wall, y: wallHeight, z: centerSpan },
+      position: { x, y: wallY, z: 0 },
+    });
+  } else {
+    solids.push({
+      name,
+      size: { x: centerSpan, y: wallHeight, z: wall },
+      position: { x: 0, y: wallY, z },
+    });
+  }
+
+  const endA = axis === "left-right" ? span / 2 - wall / 2 : -(span / 2 - wall / 2);
+  const endB = axis === "left-right" ? -(span / 2 - wall / 2) : span / 2 - wall / 2;
+
+  for (let index = 0; index < count; index += 1) {
+    if (!isPin(index, args.startWithPin)) {
+      continue;
+    }
+    const y = wallBottom + fingerH * index + fingerH / 2;
+    const finger = { x: wall, y: fingerH, z: wall };
+    if (axis === "left-right") {
+      solids.push({ name, size: finger, position: { x, y, z: endA } });
+      solids.push({ name, size: finger, position: { x, y, z: endB } });
+    } else {
+      solids.push({ name, size: finger, position: { x: endA, y, z } });
+      solids.push({ name, size: finger, position: { x: endB, y, z } });
+    }
+  }
+
+  return solids;
+}
+
+function buttScrews(
+  width: number,
+  depth: number,
+  wall: number,
+  wallBottom: number,
+  wallHeight: number,
+  joint: Extract<Joint, { kind: "butt-screw" }>,
+): Fastener[] {
+  const ys = screwHeights(wallBottom, wallHeight, joint.screwCount, joint.screwMargin);
+  const length = wall * 2;
+  const radius = joint.screwDiameter / 2;
+  const leftX = -(width / 2 - wall);
+  const rightX = width / 2 - wall;
+  const frontZ = depth / 2 - wall / 2;
+  const backZ = -(depth / 2 - wall / 2);
+  const fasteners: Fastener[] = [];
+
+  for (const y of ys) {
+    fasteners.push(
+      { position: { x: leftX, y, z: frontZ }, radius, length, axis: "x" },
+      { position: { x: leftX, y, z: backZ }, radius, length, axis: "x" },
+      { position: { x: rightX, y, z: frontZ }, radius, length, axis: "x" },
+      { position: { x: rightX, y, z: backZ }, radius, length, axis: "x" },
+    );
+  }
+
+  return fasteners;
+}
+
+export function partsForCrate(
+  dims: CrateDims,
+  mode: MeasureMode = "outer",
+  lid = false,
+  joint: Joint = defaultJoint,
+): CrateResult {
+  const { width, height, depth, wall } = toOuterDims(dims, mode, lid);
+
+  if (!(width > 0 && height > 0 && depth > 0 && wall > 0)) {
+    return { ok: false, error: "Alle Maße müssen größer als 0 mm sein." };
+  }
+
+  const minHeight = lid ? 2 * wall : wall;
+  if (!(2 * wall < width && 2 * wall < depth && minHeight < height)) {
+    return { ok: false, error: "Wandstärke zu groß für die Außenmaße." };
+  }
+
+  const wallHeight = height - wall - (lid ? wall : 0);
+  const wallY = wall + wallHeight / 2;
+  const wallBottom = wall;
+  const innerWidth = width - 2 * wall;
+  const leftX = -(width / 2 - wall / 2);
+  const rightX = width / 2 - wall / 2;
+  const frontZ = depth / 2 - wall / 2;
+  const backZ = -(depth / 2 - wall / 2);
+
+  const floor: CratePart = {
+    name: "floor",
+    size: { x: width, y: wall, z: depth },
+    position: { x: 0, y: wall / 2, z: 0 },
+  };
+  const lidPart: CratePart | null = lid
+    ? {
+        name: "lid",
+        size: { x: width, y: wall, z: depth },
+        position: { x: 0, y: height - wall / 2, z: 0 },
+      }
+    : null;
+
+  if (joint.kind === "box") {
+    const plan = fingerPlan(wallHeight, joint.fingerWidth);
+    if (!plan.ok) {
+      return plan;
+    }
+
+    const left: CratePart = {
+      name: "left",
+      size: { x: wall, y: wallHeight, z: depth },
+      position: { x: leftX, y: wallY, z: 0 },
+    };
+    const right: CratePart = {
+      name: "right",
+      size: { x: wall, y: wallHeight, z: depth },
+      position: { x: rightX, y: wallY, z: 0 },
+    };
+    const front: CratePart = {
+      name: "front",
+      size: { x: width, y: wallHeight, z: wall },
+      position: { x: 0, y: wallY, z: frontZ },
+    };
+    const back: CratePart = {
+      name: "back",
+      size: { x: width, y: wallHeight, z: wall },
+      position: { x: 0, y: wallY, z: backZ },
+    };
+
+    const parts = [floor, left, right, front, back];
+    if (lidPart) {
+      parts.push(lidPart);
+    }
+
+    const solids = [
+      floor,
+      ...boxFingers({
+        name: "left",
+        startWithPin: true,
+        count: plan.plan.count,
+        fingerH: plan.plan.size,
+        wallBottom,
+        wall,
+        wallHeight,
+        wallY,
+        axis: "left-right",
+        x: leftX,
+        z: 0,
+        span: depth,
+      }),
+      ...boxFingers({
+        name: "right",
+        startWithPin: true,
+        count: plan.plan.count,
+        fingerH: plan.plan.size,
+        wallBottom,
+        wall,
+        wallHeight,
+        wallY,
+        axis: "left-right",
+        x: rightX,
+        z: 0,
+        span: depth,
+      }),
+      ...boxFingers({
+        name: "front",
+        startWithPin: false,
+        count: plan.plan.count,
+        fingerH: plan.plan.size,
+        wallBottom,
+        wall,
+        wallHeight,
+        wallY,
+        axis: "front-back",
+        x: 0,
+        z: frontZ,
+        span: width,
+      }),
+      ...boxFingers({
+        name: "back",
+        startWithPin: false,
+        count: plan.plan.count,
+        fingerH: plan.plan.size,
+        wallBottom,
+        wall,
+        wallHeight,
+        wallY,
+        axis: "front-back",
+        x: 0,
+        z: backZ,
+        span: width,
+      }),
+    ];
+    if (lidPart) {
+      solids.push(lidPart);
+    }
+
+    return { ok: true, parts, solids, fasteners: [] };
+  }
+
+  const screwError = validateButtScrew(wall, wallHeight, joint);
+  if (screwError) {
+    return { ok: false, error: screwError };
+  }
+
+  const left: CratePart = {
+    name: "left",
+    size: { x: wall, y: wallHeight, z: depth },
+    position: { x: leftX, y: wallY, z: 0 },
+  };
+  const right: CratePart = {
+    name: "right",
+    size: { x: wall, y: wallHeight, z: depth },
+    position: { x: rightX, y: wallY, z: 0 },
+  };
+  const front: CratePart = {
+    name: "front",
+    size: { x: innerWidth, y: wallHeight, z: wall },
+    position: { x: 0, y: wallY, z: frontZ },
+  };
+  const back: CratePart = {
+    name: "back",
+    size: { x: innerWidth, y: wallHeight, z: wall },
+    position: { x: 0, y: wallY, z: backZ },
+  };
+
+  const parts = [floor, left, right, front, back];
+  if (lidPart) {
+    parts.push(lidPart);
+  }
+
+  return {
+    ok: true,
+    parts,
+    solids: parts,
+    fasteners: buttScrews(width, depth, wall, wallBottom, wallHeight, joint),
+  };
+}

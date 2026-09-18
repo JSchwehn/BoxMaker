@@ -1,0 +1,49 @@
+---
+description: KISS und YAGNI — einfache Lösung, nur was jetzt gebraucht wird
+alwaysApply: true
+---
+
+# KISS und YAGNI
+
+Jede Änderung: kleinste Lösung für die aktuelle Anforderung. Kein Code für eine hypothetische Zukunft.
+
+## KISS
+
+- Eine klare Lösung. Keine extra Schicht oder Abstraktion ohne heutigen Nutzen.
+- Vorhandene Muster im Repo wiederverwenden. Keine parallele Architektur.
+- Direkter, lesbarer Code schlägt generische Frameworks.
+- Zwei Wege, gleiches Ergebnis: den kürzeren nehmen.
+
+```python
+# schlecht: Fabrik für einen Aufruf
+class BoxOperationHandlerFactory:
+    def create(self, kind):
+        ...
+
+# gut: direkte Funktion
+def make_box(width, height, depth):
+    return Box(width, height, depth)
+```
+
+## YAGNI
+
+- Nur Features bauen, die die aktuelle Aufgabe verlangt.
+- Keine optionalen Flags, Interfaces oder Config „für später“.
+- Keine Base-Klassen, Plugin-Systeme oder extra Indirection auf Vorrat.
+- Ungenutzte Helfer, toten Code und ungenutzte Abhängigkeiten löschen.
+
+```python
+# schlecht: Exportformate, die niemand braucht
+def export(box, fmt="json"):
+    if fmt == "xml":
+        ...
+
+# gut: das Format, das jetzt genutzt wird
+def export_json(box):
+    return json.dumps(box.to_dict())
+```
+
+## Entscheidung
+
+Braucht die aktuelle Anforderung das? Nein → nicht bauen.
+Geht es mit weniger Code gleich korrekt? Ja → weniger Code.

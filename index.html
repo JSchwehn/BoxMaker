@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>boxMaker</title>
+  </head>
+  <body>
+    <div class="app">
+      <form id="crate-form" class="panel">
+        <h1>Kasten</h1>
+        <p id="hint" class="hint">Außenmaße in Millimeter. Oben offen.</p>
+        <fieldset>
+          <legend>Maße</legend>
+          <label class="choice">
+            <input type="radio" name="measure" value="outer" checked />
+            Außenmaße
+          </label>
+          <label class="choice">
+            <input type="radio" name="measure" value="inner" />
+            Innenmaße
+          </label>
+        </fieldset>
+        <label>
+          Breite (mm)
+          <input id="width" name="width" type="number" min="0.1" step="1" value="200" required />
+        </label>
+        <label>
+          Höhe (mm)
+          <input id="height" name="height" type="number" min="0.1" step="1" value="120" required />
+        </label>
+        <label>
+          Tiefe (mm)
+          <input id="depth" name="depth" type="number" min="0.1" step="1" value="150" required />
+        </label>
+        <label>
+          Wandstärke (mm)
+          <input id="wall" name="wall" type="number" min="0.1" step="0.5" value="8" required />
+        </label>
+        <fieldset>
+          <legend>Deckel</legend>
+          <label class="choice">
+            <input id="lid" name="lid" type="checkbox" />
+            Deckel erzeugen
+          </label>
+        </fieldset>
+        <fieldset>
+          <legend>Verbindung</legend>
+          <label class="choice">
+            <input type="radio" name="joint" value="butt-screw" checked />
+            Stumpf mit Schrauben
+          </label>
+          <label class="choice">
+            <input type="radio" name="joint" value="box" />
+            Fingerzinken
+          </label>
+          <div id="config-butt" class="joint-config">
+            <label>
+              Schrauben pro Ecke
+              <input id="screw-count" name="screw-count" type="number" min="1" step="1" value="3" required />
+            </label>
+            <label>
+              Durchmesser (mm)
+              <input id="screw-diameter" name="screw-diameter" type="number" min="0.5" step="0.5" value="4" required />
+            </label>
+            <label>
+              Randabstand (mm)
+              <input id="screw-margin" name="screw-margin" type="number" min="0" step="1" value="16" required />
+            </label>
+          </div>
+          <div id="config-box" class="joint-config" hidden>
+            <label>
+              Fingerbreite (mm)
+              <input id="finger-width" name="finger-width" type="number" min="1" step="1" value="12" required />
+            </label>
+            <p class="hint">Ungerade Anzahl, passend zur Wandhöhe. Seitenwand beginnt mit Zapfen.</p>
+          </div>
+        </fieldset>
+        <label>
+          Schnittbreite (mm)
+          <input id="kerf" name="kerf" type="number" min="0" step="0.1" value="3" required />
+        </label>
+        <p id="error" class="error" hidden></p>
+        <button id="export-pdf" type="button" disabled>Schnittliste als PDF</button>
+        <section id="cut-list" class="cut-list" hidden></section>
+      </form>
+      <div class="stage">
+        <div id="viewport"></div>
+        <section id="sheet" class="sheet"></section>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

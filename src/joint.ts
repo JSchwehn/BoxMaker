@@ -1,0 +1,93 @@
+export type JointKind = "butt-screw" | "box";
+
+export type ButtScrewJoint = {
+  kind: "butt-screw";
+  screwCount: number;
+  screwDiameter: number;
+  screwMargin: number;
+};
+
+export type BoxJoint = {
+  kind: "box";
+  fingerWidth: number;
+};
+
+export type Joint = ButtScrewJoint | BoxJoint;
+
+export const defaultJoint: ButtScrewJoint = {
+  kind: "butt-screw",
+  screwCount: 3,
+  screwDiameter: 4,
+  screwMargin: 16,
+};
+
+export type FingerPlan = {
+  count: number;
+  size: number;
+};
+
+export function fingerPlan(
+  wallHeight: number,
+  fingerWidth: number,
+): { ok: true; plan: FingerPlan } | { ok: false; error: string } {
+  if (!(fingerWidth > 0)) {
+    return { ok: false, error: "Fingerbreite muss größer als 0 mm sein." };
+  }
+  let count = Math.round(wallHeight / fingerWidth);
+  if (count < 3) {
+    count = 3;
+  }
+  if (count % 2 === 0) {
+    count += 1;
+  }
+  const size = wallHeight / count;
+  if (!(size > 0.5)) {
+    return { ok: false, error: "Fingerzinken zu klein für die Wandhöhe." };
+  }
+  return { ok: true, plan: { count, size } };
+}
+
+export function isPin(index: number, startWithPin: boolean): boolean {
+  return startWithPin ? index % 2 === 0 : index % 2 === 1;
+}
+
+export function validateButtScrew(
+  wall: number,
+  wallHeight: number,
+  joint: ButtScrewJoint,
+): string | null {
+  if (!(Number.isInteger(joint.screwCount) && joint.screwCount >= 1)) {
+    return "Schraubenanzahl muss mindestens 1 sein.";
+  }
+  if (!(joint.screwDiameter > 0 && joint.screwDiameter < wall)) {
+    return "Schraubendurchmesser muss kleiner als die Wandstärke sein.";
+  }
+  if (!(joint.screwMargin >= 0)) {
+    return "Randabstand darf nicht negativ sein.";
+  }
+  const inner = wallHeight - 2 * joint.screwMargin;
+  if (!(inner > joint.screwDiameter)) {
+    return "Randabstand lässt keinen Platz für Schrauben.";
+  }
+  if (joint.screwCount > 1) {
+    const step = inner / (joint.screwCount - 1);
+    if (step < joint.screwDiameter) {
+      return "Schrauben sitzen zu eng. Anzahl oder Randabstand ändern.";
+    }
+  }
+  return null;
+}
+
+export function screwHeights(
+  wallBottom: number,
+  wallHeight: number,
+  count: number,
+  margin: number,
+): number[] {
+  if (count === 1) {
+    return [wallBottom + wallHeight / 2];
+  }
+  const inner = wallHeight - 2 * margin;
+  const step = inner / (count - 1);
+  return Array.from({ length: count }, (_, index) => wallBottom + margin + index * step);
+}

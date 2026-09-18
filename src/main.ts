@@ -1,0 +1,186 @@
+import "./style.css";
+import { partsForCrate, type MeasureMode } from "./crate";
+import { colorForLabel, colorForPart, cssHex } from "./colors";
+import { cutListFromParts, nestItemsFromParts, stripLength, type CutItem } from "./cutlist";
+import { type Joint } from "./joint";
+import { nestOnSheet, renderSheetSvg } from "./nest";
+import { createScene } from "./scene";
+import { downloadCutPdf, pdfFilename, type PdfModel } from "./pdf";
+
+function requiredElement<T extends HTMLElement>(selector: string): T {
+  const element = document.querySelector<T>(selector);
+  if (!element) {
+    throw new Error(`missing ${selector}`);
+  }
+  return element;
+}
+
+const form = requiredElement<HTMLFormElement>("#crate-form");
+const errorEl = requiredElement<HTMLParagraphElement>("#error");
+const hintEl = requiredElement<HTMLParagraphElement>("#hint");
+const cutListEl = requiredElement<HTMLElement>("#cut-list");
+const sheetEl = requiredElement<HTMLElement>("#sheet");
+const exportButton = requiredElement<HTMLButtonElement>("#export-pdf");
+const viewport = requiredElement<HTMLDivElement>("#viewport");
+const scene = createScene(viewport);
+let lastExport: PdfModel | null = null;
+
+function readNumber(id: string): number {
+  return Number(requiredElement<HTMLInputElement>(`#${id}`).value);
+}
+
+function readMeasureMode(): MeasureMode {
+  const selected = form.querySelector<HTMLInputElement>('input[name="measure"]:checked');
+  return selected?.value === "inner" ? "inner" : "outer";
+}
+
+function readLid(): boolean {
+  return requiredElement<HTMLInputElement>("#lid").checked;
+}
+
+function readJointKind(): Joint["kind"] {
+  const selected = form.querySelector<HTMLInputElement>('input[name="joint"]:checked');
+  return selected?.value === "box" ? "box" : "butt-screw";
+}
+
+function readJoint(): Joint {
+  if (readJointKind() === "box") {
+    return { kind: "box", fingerWidth: readNumber("finger-width") };
+  }
+  return {
+    kind: "butt-screw",
+    screwCount: Math.round(readNumber("screw-count")),
+    screwDiameter: readNumber("screw-diameter"),
+    screwMargin: readNumber("screw-margin"),
+  };
+}
+
+function syncJointFields() {
+  const kind = readJointKind();
+  requiredElement<HTMLElement>("#config-butt").hidden = kind !== "butt-screw";
+  requiredElement<HTMLElement>("#config-box").hidden = kind !== "box";
+}
+
+function formatMm(value: number): string {
+  return String(Math.round(value * 1000) / 1000);
+}
+
+function renderCutList(items: CutItem[], kerf: number) {
+  const rows = items
+    .map((item) => {
+      const color = cssHex(item.part ? colorForPart(item.part) : colorForLabel(item.name));
+      return `<li><span class="swatch" style="background:${color}"></span><span><strong>${item.qty}× ${item.name}</strong><br>${formatMm(item.length)} × ${formatMm(item.width)} × ${formatMm(item.thickness)} mm</span></li>`;
+    })
+    .join("");
+  const total = stripLength(items, kerf);
+  cutListEl.hidden = false;
+  cutListEl.innerHTML = `<h2>Schnittliste</h2><ul>${rows}</ul><p class="total">Leistenlänge inkl. Schnittbreite: ${formatMm(total)} mm</p>`;
+}
+
+function renderSheet(items: CutItem[], kerf: number) {
+  const nested = nestOnSheet(items, kerf);
+  if (!nested.ok) {
+    sheetEl.innerHTML = `<h2>Zuschnitt</h2><p class="empty">${nested.error}</p>`;
+    return nested;
+  }
+
+  const cuts =
+    nested.cuts === 1 ? "1 Schnitt" : `${nested.cuts} Schnitte`;
+  sheetEl.innerHTML = `<h2>Zuschnitt auf Multiplex ${formatMm(nested.sheet.width)} × ${formatMm(nested.sheet.height)} mm</h2><p class="caption">Teile oben links. Streifen gleicher Höhe, ${cuts}, Schnittbreite ${formatMm(kerf)} mm.</p>${renderSheetSvg(nested)}`;
+  return nested;
+}
+
+function clearSheet() {
+  sheetEl.replaceChildren();
+}
+
+function setExport(model: PdfModel | null) {
+  lastExport = model;
+  exportButton.disabled = model === null;
+}
+
+function update() {
+  syncJointFields();
+  const mode = readMeasureMode();
+  const lid = readLid();
+  const kerf = readNumber("kerf");
+  const joint = readJoint();
+  const measure = mode === "inner" ? "Innenmaße" : "Außenmaße";
+  const top = lid ? "Mit Deckel." : "Oben offen.";
+  hintEl.textContent = `${measure} in Millimeter. ${top}`;
+
+  const result = partsForCrate(
+    {
+      width: readNumber("width"),
+      height: readNumber("height"),
+      depth: readNumber("depth"),
+      wall: readNumber("wall"),
+    },
+    mode,
+    lid,
+    joint,
+  );
+
+  if (!result.ok) {
+    errorEl.hidden = false;
+    errorEl.textContent = result.error;
+    scene.setCrate(null);
+    cutListEl.hidden = true;
+    cutListEl.replaceChildren();
+    clearSheet();
+    setExport(null);
+    return;
+  }
+
+  if (!(kerf >= 0)) {
+    errorEl.hidden = false;
+    errorEl.textContent = "Schnittbreite darf nicht negativ sein.";
+    scene.setCrate({ solids: result.solids, fasteners: result.fasteners });
+    cutListEl.hidden = true;
+    cutListEl.replaceChildren();
+    clearSheet();
+    setExport(null);
+    return;
+  }
+
+  errorEl.hidden = true;
+  errorEl.textContent = "";
+  scene.setCrate({ solids: result.solids, fasteners: result.fasteners });
+  const listItems = cutListFromParts(result.parts);
+  const nestItems = nestItemsFromParts(result.parts);
+  renderCutList(listItems, kerf);
+  const nest = renderSheet(nestItems, kerf);
+  setExport({
+    filename: pdfFilename(readNumber("width"), readNumber("height"), readNumber("depth")),
+    measure: mode,
+    lid,
+    width: readNumber("width"),
+    height: readNumber("height"),
+    depth: readNumber("depth"),
+    wall: readNumber("wall"),
+    kerf,
+    joint,
+    items: listItems,
+    nest,
+  });
+}
+
+form.addEventListener("input", update);
+form.addEventListener("change", update);
+form.addEventListener("click", (event) => {
+  if (
+    event.target instanceof HTMLInputElement &&
+    (event.target.name === "measure" ||
+      event.target.name === "lid" ||
+      event.target.name === "joint")
+  ) {
+    update();
+  }
+});
+update();
+
+exportButton.addEventListener("click", () => {
+  if (lastExport) {
+    downloadCutPdf(lastExport);
+  }
+});

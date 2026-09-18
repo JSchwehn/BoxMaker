@@ -1,0 +1,68 @@
+import type { CratePart, CratePartName } from "./crate";
+
+const partLabel: Record<CratePartName, string> = {
+  floor: "Boden",
+  lid: "Deckel",
+  left: "Links",
+  right: "Rechts",
+  front: "Vorne",
+  back: "Hinten",
+};
+
+const labelOrder = ["Boden", "Links", "Rechts", "Vorne", "Hinten", "Deckel"];
+
+export type CutItem = {
+  name: string;
+  qty: number;
+  length: number;
+  width: number;
+  thickness: number;
+  part?: CratePartName;
+};
+
+function panelFromPart(part: CratePart): { length: number; width: number; thickness: number } {
+  const sides = [part.size.x, part.size.y, part.size.z].sort((left, right) => left - right);
+  return { thickness: sides[0], width: sides[1], length: sides[2] };
+}
+
+export function cutListFromParts(parts: CratePart[]): CutItem[] {
+  const grouped = new Map<string, CutItem>();
+
+  for (const part of parts) {
+    const name = partLabel[part.name];
+    const panel = panelFromPart(part);
+    const key = `${name}|${panel.length}|${panel.width}|${panel.thickness}`;
+    const existing = grouped.get(key);
+    if (existing) {
+      existing.qty += 1;
+    } else {
+      grouped.set(key, { name, qty: 1, ...panel, part: part.name });
+    }
+  }
+
+  return [...grouped.values()].sort(
+    (left, right) => labelOrder.indexOf(left.name) - labelOrder.indexOf(right.name),
+  );
+}
+
+export function nestItemsFromParts(parts: CratePart[]): CutItem[] {
+  return parts.map((part) => ({
+    name: partLabel[part.name],
+    qty: 1,
+    ...panelFromPart(part),
+    part: part.name,
+  }));
+}
+
+export function stripLength(items: CutItem[], kerf: number): number {
+  let totalQty = 0;
+  let totalLength = 0;
+  for (const item of items) {
+    totalQty += item.qty;
+    totalLength += item.qty * item.length;
+  }
+  if (totalQty === 0) {
+    return 0;
+  }
+  return totalLength + (totalQty - 1) * kerf;
+}
