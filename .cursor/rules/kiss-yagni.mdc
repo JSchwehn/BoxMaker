@@ -14,15 +14,18 @@ Jede Änderung: kleinste Lösung für die aktuelle Anforderung. Kein Code für e
 - Direkter, lesbarer Code schlägt generische Frameworks.
 - Zwei Wege, gleiches Ergebnis: den kürzeren nehmen.
 
-```python
-# schlecht: Fabrik für einen Aufruf
-class BoxOperationHandlerFactory:
-    def create(self, kind):
-        ...
+```typescript
+// schlecht: Fabrik für einen Aufruf
+class BoxOperationHandlerFactory {
+  create(kind: string) {
+    /* ... */
+  }
+}
 
-# gut: direkte Funktion
-def make_box(width, height, depth):
-    return Box(width, height, depth)
+// gut: direkte Funktion
+function makeBox(width: number, height: number, depth: number) {
+  return { width, height, depth };
+}
 ```
 
 ## YAGNI
@@ -32,15 +35,18 @@ def make_box(width, height, depth):
 - Keine Base-Klassen, Plugin-Systeme oder extra Indirection auf Vorrat.
 - Ungenutzte Helfer, toten Code und ungenutzte Abhängigkeiten löschen.
 
-```python
-# schlecht: Exportformate, die niemand braucht
-def export(box, fmt="json"):
-    if fmt == "xml":
-        ...
+```typescript
+// schlecht: Exportformate, die niemand braucht
+function exportBox(box: Box, fmt = "json") {
+  if (fmt === "xml") {
+    /* ... */
+  }
+}
 
-# gut: das Format, das jetzt genutzt wird
-def export_json(box):
-    return json.dumps(box.to_dict())
+// gut: das Format, das jetzt genutzt wird
+function exportJson(box: Box) {
+  return JSON.stringify(box);
+}
 ```
 
 ## Entscheidung
