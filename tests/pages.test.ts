@@ -9,6 +9,8 @@ describe("GitHub Pages", () => {
     const workflow = readFileSync(".github/workflows/pages.yml", "utf8");
     expect(workflow).toContain("branches: [main]");
     expect(workflow).toContain("path: dist");
-    expect(workflow).toContain("actions/deploy-pages");
+    expect(workflow).toContain("actions/checkout@v5");
+    expect(workflow).toContain("actions/upload-pages-artifact@v5");
+    expect(workflow).toContain("actions/deploy-pages@v5");
   });
 });
