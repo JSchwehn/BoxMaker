@@ -27,6 +27,10 @@ docker compose up -d --build
 
 Hostname: `box.ldk.net`. DNS A/AAAA auf den Traefik-Host zeigen. Compose startet Traefik nicht mit.
 
+## GitHub Pages
+
+Der Vite-`base` ist `./`, damit Assets auch unter `/BoxMaker/` laden. Bei Push auf `main` baut GitHub Actions `dist` und veröffentlicht unter [https://jschwehn.github.io/BoxMaker/](https://jschwehn.github.io/BoxMaker/). In den Repo-Einstellungen muss Pages als Quelle **GitHub Actions** haben.
+
 ## Parameter
 
 Alle Werte in **mm**. Der Kasten steht auf y = 0.
