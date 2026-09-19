@@ -1,0 +1,18 @@
+services:
+  boxmaker:
+    build: .
+    restart: unless-stopped
+    networks:
+      - proxy
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=proxy
+      - traefik.http.routers.boxmaker.rule=Host(`box.ldk.net`)
+      - traefik.http.routers.boxmaker.entrypoints=websecure
+      - traefik.http.routers.boxmaker.tls=true
+      - traefik.http.routers.boxmaker.tls.certresolver=http_resolver
+      - traefik.http.services.boxmaker.loadbalancer.server.port=80
+
+networks:
+  proxy:
+    external: true

@@ -37,6 +37,9 @@ export function jointLabel(joint: Joint): string {
   if (joint.kind === "box") {
     return `Fingerzinken, Fingerbreite ${formatMm(joint.fingerWidth)} mm`;
   }
+  if (joint.kind === "dovetail") {
+    return `Schwalbenschwanz, Zinkenbreite ${formatMm(joint.pinWidth)} mm, Steigung 1:6`;
+  }
   return `Stumpf mit Schrauben, ${joint.screwCount} pro Ecke, Durchmesser ${formatMm(joint.screwDiameter)} mm, Randabstand ${formatMm(joint.screwMargin)} mm`;
 }
 

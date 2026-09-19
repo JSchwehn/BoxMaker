@@ -1,6 +1,6 @@
 # boxMaker
 
-Web-App für einen Kasten: Maße und Wandstärke eingeben, das Stück erscheint live in 3D. Über **Außenmaße** / **Innenmaße** gilt Breite, Höhe und Tiefe als außen oder innen. **Deckel erzeugen** schließt den Kasten oben mit einer Platte in Wandstärke. Die **Eckenverbindung** ist wählbar: Stumpf mit Schrauben oder Fingerzinken, jeweils mit eigener Konfiguration.
+Web-App für einen Kasten: Maße und Wandstärke eingeben, das Stück erscheint live in 3D. Über **Außenmaße** / **Innenmaße** gilt Breite, Höhe und Tiefe als außen oder innen. **Deckel erzeugen** schließt den Kasten oben mit einer Platte in Wandstärke. Die **Eckenverbindung** ist wählbar: Stumpf mit Schrauben, Fingerzinken oder Schwalbenschwanz, jeweils mit eigener Konfiguration.
 
 ## Start
 
@@ -17,6 +17,16 @@ npm test
 
 Production-Build: `npm run build`, Vorschau mit `npm run preview`.
 
+## Docker (nginx + Traefik)
+
+Statischer Build in einem `nginx:alpine`-Container. Traefik muss schon laufen und am Docker-Netz `proxy` hängen, Entrypoint `websecure`, Certresolver `http_resolver`.
+
+```bash
+docker compose up -d --build
+```
+
+Hostname: `box.ldk.net`. DNS A/AAAA auf den Traefik-Host zeigen. Compose startet Traefik nicht mit.
+
 ## Parameter
 
 Alle Werte in **mm**. Der Kasten steht auf y = 0.
@@ -30,11 +40,11 @@ Alle Werte in **mm**. Der Kasten steht auf y = 0.
 | Wandstärke | Boden, Wände, Deckel | 8 |
 | Deckel | Platte oben, gleiche Stärke wie die Wand | aus |
 | Schnittbreite | Sägeblattbreite / Kerf zwischen zwei Teilen | 3 |
-| Verbindung | `butt-screw` oder `box` | Stumpf mit Schrauben |
+| Verbindung | `butt-screw`, `box` oder `dovetail` | Stumpf mit Schrauben |
 | Schrauben pro Ecke | nur Stumpf | 3 |
 | Durchmesser | Schraube, mm | 4 |
 | Randabstand | Schraube oben/unten, mm | halbe Wandstärke (bei 8 mm: 4) |
-| Fingerbreite | Sollbreite der Fingerzinken, mm | 12 |
+| Fingerbreite | Sollbreite der Fingerzinken bzw. Schwalbenschwanz-Zinken, mm | 12 |
 
 Innenmaß: Außenbreite = Breite + 2 × Wandstärke, Außentiefe = Tiefe + 2 × Wandstärke, Außenhöhe = Höhe + Wandstärke (Boden), mit Deckel plus noch einmal Wandstärke.
 
@@ -44,8 +54,9 @@ Die Ecken der vier Wände teilen sich eine Verbindung:
 
 - **Stumpf mit Schrauben:** Längswände sitzen zwischen den Stirnwänden. Schrauben von außen durch die Stirn ins Hirnholz, in 3D silbrig. Anzahl pro Ecke und Durchmesser (Standard 4 mm) bleiben frei. Randabstand startet bei der halben Wandstärke (0,5 mm gerundet) und folgt, wenn die Wandstärke geändert wird; das Feld bleibt überschreibbar.
 - **Fingerzinken:** Alle vier Wände bis zur Außenkante, verzahnt. Die Fingerbreite wird auf eine ungerade Anzahl über die Wandhöhe verteilt; die Seitenwand beginnt mit Zapfen. Boden und Deckel bleiben stumpf aufgelegt.
+- **Schwalbenschwanz:** Gleiches Raster wie Fingerzinken, Zinken trapezförmig mit Steigung **1:6**. Die Stirnwände (links/rechts) tragen die Zapfen, Vorne und Hinten die Schwalben. Oben und unten liegen **halbe Zapfen**, damit die Außenkante der Wand gerade bleibt. Boden und Deckel bleiben stumpf aufgelegt.
 
-Die Schnittliste gruppiert gleiche Platten (Länge × Breite × Dicke, Länge = längste Kante). Bei Fingerzinken ist die Längswand so lang wie die Außenbreite. Leistenlänge = Summe aller Längen + `(Stückzahl − 1) × Schnittbreite`, als wären alle Teile hintereinander aus einer Leiste geschnitten.
+Die Schnittliste gruppiert gleiche Platten (Länge × Breite × Dicke, Länge = längste Kante). Bei Fingerzinken und Schwalbenschwanz ist die Längswand so lang wie die Außenbreite. Leistenlänge = Summe aller Längen + `(Stückzahl − 1) × Schnittbreite`, als wären alle Teile hintereinander aus einer Leiste geschnitten.
 
 Unter dem 3D-Modell liegt die **Zuschnitt-Skizze** auf einer Standard-Multiplexplatte **2500 × 1250 mm**. Die Teile werden in Streifen gleicher Höhe gelegt (Drehung 90° erlaubt), damit möglichst wenige durchgehende Schnitte nötig sind. Zwischen den Teilen liegt die Schnittbreite.
 
@@ -55,7 +66,7 @@ Gültig nur wenn alle Maße > 0, Schnittbreite ≥ 0 und die **Außenmaße** die
 
 Über dem Viewport liegen Tabs **3D** und **Zeichnung**. Die Zeichnung zeigt Isometrie, Front und Seite mit Außen-, Innen- und Wandmaßen in mm.
 
-Maus im Viewport: drehen, zoomen, verschieben. **Schnittliste als PDF** speichert die aktuelle Schnittliste und die Zuschnitt-Skizze auf der ersten A4-Seite, die technische Zeichnung auf einer zweiten Seite.
+Maus im Viewport: drehen, zoomen, verschieben. **Standardansicht** setzt Kamera und Zoom auf die Ausgangsansicht (Schrägansicht, Kasten im Bild). **Schnittliste als PDF** speichert die aktuelle Schnittliste und die Zuschnitt-Skizze auf der ersten A4-Seite, die technische Zeichnung auf einer zweiten Seite.
 
 **Speichern** legt die Formulareingaben im `localStorage` dieses Browsers ab; beim nächsten Öffnen kommen sie zurück. Der Button ist **grün**, solange das Formular vom letzten Stand abweicht, sonst **grau**. **Löschen** entfernt den Eintrag und setzt das Formular auf die Standardwerte.
 

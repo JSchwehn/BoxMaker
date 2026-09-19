@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { standardCameraPose } from "./camera";
 import { partColors } from "./colors";
 import type { CratePart, CratePartName, Fastener } from "./crate";
 
@@ -60,19 +61,40 @@ export function createScene(container: HTMLElement) {
   let fitted = false;
 
   function fitCamera() {
+    if (crateGroup.children.length === 0) {
+      return;
+    }
     const box = new THREE.Box3().setFromObject(crateGroup);
     const size = box.getSize(new THREE.Vector3());
     const center = box.getCenter(new THREE.Vector3());
-    const maxDim = Math.max(size.x, size.y, size.z, 1);
-    const dist = maxDim / (2 * Math.tan((camera.fov * Math.PI) / 360));
-    camera.position.set(center.x + dist * 0.85, center.y + dist * 0.65, center.z + dist * 0.85);
-    controls.target.copy(center);
-    camera.lookAt(center);
+    const pose = standardCameraPose(center, Math.max(size.x, size.y, size.z, 1), camera.fov);
+    camera.position.set(pose.position.x, pose.position.y, pose.position.z);
+    controls.target.set(pose.target.x, pose.target.y, pose.target.z);
+    camera.lookAt(pose.target.x, pose.target.y, pose.target.z);
     controls.update();
     fitted = true;
   }
 
   function addSolid(part: CratePart) {
+    if (part.extrude) {
+      const shape = new THREE.Shape();
+      const ring = part.extrude.points;
+      shape.moveTo(ring[0].x, ring[0].y);
+      for (let index = 1; index < ring.length; index += 1) {
+        shape.lineTo(ring[index].x, ring[index].y);
+      }
+      shape.closePath();
+      const geometry = new THREE.ExtrudeGeometry(shape, {
+        depth: part.extrude.depth,
+        bevelEnabled: false,
+        steps: 1,
+      });
+      const mesh = new THREE.Mesh(geometry, partMaterials[part.name]);
+      mesh.position.set(part.position.x, part.position.y, part.position.z);
+      mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geometry, 30), edgeMaterial));
+      crateGroup.add(mesh);
+      return;
+    }
     const geometry = new THREE.BoxGeometry(part.size.x, part.size.y, part.size.z);
     const mesh = new THREE.Mesh(geometry, partMaterials[part.name]);
     mesh.position.set(part.position.x, part.position.y, part.position.z);
@@ -131,5 +153,5 @@ export function createScene(container: HTMLElement) {
   }
   tick();
 
-  return { setCrate, resize };
+  return { setCrate, resize, resetView: fitCamera };
 }

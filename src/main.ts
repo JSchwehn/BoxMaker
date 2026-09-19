@@ -30,6 +30,7 @@ const drawingEl = requiredElement<HTMLElement>("#drawing");
 const tab3d = requiredElement<HTMLButtonElement>("#tab-3d");
 const tabDrawing = requiredElement<HTMLButtonElement>("#tab-drawing");
 const scene = createScene(viewport);
+const resetViewButton = requiredElement<HTMLButtonElement>("#reset-view");
 let lastExport: PdfModel | null = null;
 let baseline: SavedCrate;
 
@@ -59,12 +60,22 @@ function readLid(): boolean {
 
 function readJointKind(): Joint["kind"] {
   const selected = form.querySelector<HTMLInputElement>('input[name="joint"]:checked');
-  return selected?.value === "box" ? "box" : "butt-screw";
+  if (selected?.value === "box") {
+    return "box";
+  }
+  if (selected?.value === "dovetail") {
+    return "dovetail";
+  }
+  return "butt-screw";
 }
 
 function readJoint(): Joint {
-  if (readJointKind() === "box") {
+  const kind = readJointKind();
+  if (kind === "box") {
     return { kind: "box", fingerWidth: readNumber("finger-width") };
+  }
+  if (kind === "dovetail") {
+    return { kind: "dovetail", pinWidth: readNumber("finger-width") };
   }
   return {
     kind: "butt-screw",
@@ -77,7 +88,13 @@ function readJoint(): Joint {
 function syncJointFields() {
   const kind = readJointKind();
   requiredElement<HTMLElement>("#config-butt").hidden = kind !== "butt-screw";
-  requiredElement<HTMLElement>("#config-box").hidden = kind !== "box";
+  requiredElement<HTMLElement>("#config-box").hidden = kind !== "box" && kind !== "dovetail";
+  requiredElement<HTMLElement>("#finger-width-label").textContent =
+    kind === "dovetail" ? "Zinkenbreite (mm)" : "Fingerbreite (mm)";
+  requiredElement<HTMLElement>("#finger-hint").textContent =
+    kind === "dovetail"
+      ? "Ungerade Anzahl. Stirn mit Zapfen, Längswand mit Schwalben. Oben und unten halbe Zapfen. Steigung 1:6."
+      : "Ungerade Anzahl, passend zur Wandhöhe. Seitenwand beginnt mit Zapfen.";
 }
 
 function applyScrewSuggestions() {
@@ -287,6 +304,7 @@ function update() {
 
 tab3d.addEventListener("click", () => showView("3d"));
 tabDrawing.addEventListener("click", () => showView("drawing"));
+resetViewButton.addEventListener("click", () => scene.resetView());
 
 requiredElement<HTMLInputElement>("#wall").addEventListener("input", applyScrewSuggestions);
 

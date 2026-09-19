@@ -54,6 +54,10 @@
             <input type="radio" name="joint" value="box" />
             Fingerzinken
           </label>
+          <label class="choice">
+            <input type="radio" name="joint" value="dovetail" />
+            Schwalbenschwanz
+          </label>
           <div id="config-butt" class="joint-config">
             <label>
               Schrauben pro Ecke
@@ -70,10 +74,10 @@
           </div>
           <div id="config-box" class="joint-config" hidden>
             <label>
-              Fingerbreite (mm)
+              <span id="finger-width-label">Fingerbreite (mm)</span>
               <input id="finger-width" name="finger-width" type="number" min="1" step="1" value="12" required />
             </label>
-            <p class="hint">Ungerade Anzahl, passend zur Wandhöhe. Seitenwand beginnt mit Zapfen.</p>
+            <p id="finger-hint" class="hint">Ungerade Anzahl, passend zur Wandhöhe. Seitenwand beginnt mit Zapfen.</p>
           </div>
         </fieldset>
         <label>
@@ -95,7 +99,9 @@
             <button type="button" id="tab-drawing" role="tab" aria-selected="false" aria-controls="drawing">Zeichnung</button>
           </div>
           <div class="view-panels">
-            <div id="viewport" role="tabpanel" aria-labelledby="tab-3d"></div>
+            <div id="viewport" role="tabpanel" aria-labelledby="tab-3d">
+              <button type="button" id="reset-view">Standardansicht</button>
+            </div>
             <div id="drawing" class="drawing" role="tabpanel" aria-labelledby="tab-drawing" hidden></div>
           </div>
         </div>

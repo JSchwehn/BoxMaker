@@ -1,9 +1,11 @@
 import {
   defaultJoint,
+  dovetailOffset,
   fingerPlan,
   isPin,
   screwHeights,
   validateButtScrew,
+  validateDovetail,
   type Joint,
 } from "./joint";
 
@@ -35,6 +37,7 @@ export type CratePart = {
   name: CratePartName;
   size: { x: number; y: number; z: number };
   position: { x: number; y: number; z: number };
+  extrude?: { points: { x: number; y: number }[]; depth: number };
 };
 
 export type Fastener = {
@@ -95,6 +98,75 @@ function boxFingers(args: {
     } else {
       solids.push({ name, size: finger, position: { x: endA, y, z } });
       solids.push({ name, size: finger, position: { x: endB, y, z } });
+    }
+  }
+
+  return solids;
+}
+
+function dovetailTrapezoid(
+  y0: number,
+  y1: number,
+  xOuter: number,
+  xInner: number,
+  offset: number,
+  wideAtOuter: boolean,
+  lockLow: boolean,
+  lockHigh: boolean,
+): { x: number; y: number }[] {
+  const outer0 = lockLow ? y0 : wideAtOuter ? y0 - offset : y0 + offset;
+  const inner0 = lockLow ? y0 : wideAtOuter ? y0 + offset : y0 - offset;
+  const outer1 = lockHigh ? y1 : wideAtOuter ? y1 + offset : y1 - offset;
+  const inner1 = lockHigh ? y1 : wideAtOuter ? y1 - offset : y1 + offset;
+  if (xOuter < xInner) {
+    return [
+      { x: xOuter, y: outer0 },
+      { x: xInner, y: inner0 },
+      { x: xInner, y: inner1 },
+      { x: xOuter, y: outer1 },
+    ];
+  }
+  return [
+    { x: xInner, y: inner0 },
+    { x: xOuter, y: outer0 },
+    { x: xOuter, y: outer1 },
+    { x: xInner, y: inner1 },
+  ];
+}
+
+function dovetailTeeth(args: {
+  tailName: CratePartName;
+  count: number;
+  fingerH: number;
+  wallBottom: number;
+  wall: number;
+  width: number;
+  zStart: number;
+}): CratePart[] {
+  const { tailName, count, fingerH, wallBottom, wall, width, zStart } = args;
+  const offset = dovetailOffset(wall);
+  const solids: CratePart[] = [];
+  const ends = [
+    { xOuter: -width / 2, xInner: -width / 2 + wall, pinName: "left" as const },
+    { xOuter: width / 2, xInner: width / 2 - wall, pinName: "right" as const },
+  ];
+
+  for (let index = 0; index < count; index += 1) {
+    const y0 = wallBottom + fingerH * index;
+    const y1 = y0 + fingerH;
+    const pin = isPin(index, true);
+    const lockLow = index === 0;
+    const lockHigh = index === count - 1;
+    for (const end of ends) {
+      solids.push({
+        name: pin ? end.pinName : tailName,
+        size: { x: wall, y: fingerH, z: wall },
+        position: { x: 0, y: 0, z: zStart },
+        extrude: {
+          points: dovetailTrapezoid(y0, y1, end.xOuter, end.xInner, offset, !pin, lockLow, lockHigh),
+          depth: wall,
+        },
+      });
     }
   }
 
@@ -169,8 +241,15 @@ export function partsForCrate(
       }
     : null;
 
-  if (joint.kind === "box") {
-    const plan = fingerPlan(wallHeight, joint.fingerWidth);
+  if (joint.kind === "box" || joint.kind === "dovetail") {
+    const pinWidth = joint.kind === "box" ? joint.fingerWidth : joint.pinWidth;
+    if (joint.kind === "dovetail") {
+      const dovetailError = validateDovetail(wall, wallHeight, pinWidth);
+      if (dovetailError) {
+        return { ok: false, error: dovetailError };
+      }
+    }
+    const plan = fingerPlan(wallHeight, pinWidth);
     if (!plan.ok) {
       return plan;
     }
@@ -201,65 +280,108 @@ export function partsForCrate(
       parts.push(lidPart);
     }
 
-    const solids = [
-      floor,
-      ...boxFingers({
-        name: "left",
-        startWithPin: true,
-        count: plan.plan.count,
-        fingerH: plan.plan.size,
-        wallBottom,
-        wall,
-        wallHeight,
-        wallY,
-        axis: "left-right",
-        x: leftX,
-        z: 0,
-        span: depth,
-      }),
-      ...boxFingers({
-        name: "right",
-        startWithPin: true,
-        count: plan.plan.count,
-        fingerH: plan.plan.size,
-        wallBottom,
-        wall,
-        wallHeight,
-        wallY,
-        axis: "left-right",
-        x: rightX,
-        z: 0,
-        span: depth,
-      }),
-      ...boxFingers({
-        name: "front",
-        startWithPin: false,
-        count: plan.plan.count,
-        fingerH: plan.plan.size,
-        wallBottom,
-        wall,
-        wallHeight,
-        wallY,
-        axis: "front-back",
-        x: 0,
-        z: frontZ,
-        span: width,
-      }),
-      ...boxFingers({
-        name: "back",
-        startWithPin: false,
-        count: plan.plan.count,
-        fingerH: plan.plan.size,
-        wallBottom,
-        wall,
-        wallHeight,
-        wallY,
-        axis: "front-back",
-        x: 0,
-        z: backZ,
-        span: width,
-      }),
-    ];
+    const solids =
+      joint.kind === "dovetail"
+        ? [
+            floor,
+            {
+              name: "left" as const,
+              size: { x: wall, y: wallHeight, z: depth - 2 * wall },
+              position: { x: leftX, y: wallY, z: 0 },
+            },
+            {
+              name: "right" as const,
+              size: { x: wall, y: wallHeight, z: depth - 2 * wall },
+              position: { x: rightX, y: wallY, z: 0 },
+            },
+            {
+              name: "front" as const,
+              size: { x: width - 2 * wall, y: wallHeight, z: wall },
+              position: { x: 0, y: wallY, z: frontZ },
+            },
+            {
+              name: "back" as const,
+              size: { x: width - 2 * wall, y: wallHeight, z: wall },
+              position: { x: 0, y: wallY, z: backZ },
+            },
+            ...dovetailTeeth({
+              tailName: "front",
+              count: plan.plan.count,
+              fingerH: plan.plan.size,
+              wallBottom,
+              wall,
+              width,
+              zStart: depth / 2 - wall,
+            }),
+            ...dovetailTeeth({
+              tailName: "back",
+              count: plan.plan.count,
+              fingerH: plan.plan.size,
+              wallBottom,
+              wall,
+              width,
+              zStart: -(depth / 2),
+            }),
+          ]
+        : [
+            floor,
+            ...boxFingers({
+              name: "left",
+              startWithPin: true,
+              count: plan.plan.count,
+              fingerH: plan.plan.size,
+              wallBottom,
+              wall,
+              wallHeight,
+              wallY,
+              axis: "left-right",
+              x: leftX,
+              z: 0,
+              span: depth,
+            }),
+            ...boxFingers({
+              name: "right",
+              startWithPin: true,
+              count: plan.plan.count,
+              fingerH: plan.plan.size,
+              wallBottom,
+              wall,
+              wallHeight,
+              wallY,
+              axis: "left-right",
+              x: rightX,
+              z: 0,
+              span: depth,
+            }),
+            ...boxFingers({
+              name: "front",
+              startWithPin: false,
+              count: plan.plan.count,
+              fingerH: plan.plan.size,
+              wallBottom,
+              wall,
+              wallHeight,
+              wallY,
+              axis: "front-back",
+              x: 0,
+              z: frontZ,
+              span: width,
+            }),
+            ...boxFingers({
+              name: "back",
+              startWithPin: false,
+              count: plan.plan.count,
+              fingerH: plan.plan.size,
+              wallBottom,
+              wall,
+              wallHeight,
+              wallY,
+              axis: "front-back",
+              x: 0,
+              z: backZ,
+              span: width,
+            }),
+          ];
     if (lidPart) {
       solids.push(lidPart);
     }
