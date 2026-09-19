@@ -1,4 +1,4 @@
-export type JointKind = "butt-screw" | "box";
+export type JointKind = "butt-screw" | "box" | "dovetail";
 
 export type ButtScrewJoint = {
   kind: "butt-screw";
@@ -12,7 +12,14 @@ export type BoxJoint = {
   fingerWidth: number;
 };
 
-export type Joint = ButtScrewJoint | BoxJoint;
+export type DovetailJoint = {
+  kind: "dovetail";
+  pinWidth: number;
+};
+
+export type Joint = ButtScrewJoint | BoxJoint | DovetailJoint;
+
+export const dovetailRatio = 6;
 
 export const defaultJoint: ButtScrewJoint = {
   kind: "butt-screw",
@@ -57,6 +64,24 @@ export function fingerPlan(
 
 export function isPin(index: number, startWithPin: boolean): boolean {
   return startWithPin ? index % 2 === 0 : index % 2 === 1;
+}
+
+export function dovetailOffset(wall: number): number {
+  return wall / dovetailRatio;
+}
+
+export function validateDovetail(wall: number, wallHeight: number, pinWidth: number): string | null {
+  if (!(pinWidth > 0)) {
+    return "Zinkenbreite muss größer als 0 mm sein.";
+  }
+  const plan = fingerPlan(wallHeight, pinWidth);
+  if (!plan.ok) {
+    return "Schwalbenschwanz zu klein für die Wandhöhe.";
+  }
+  if (!(plan.plan.size - 2 * dovetailOffset(wall) > 0.5)) {
+    return "Schwalbenschwanz zu spitz für die Wandstärke. Zinkenbreite erhöhen.";
+  }
+  return null;
 }
 
 export function validateButtScrew(

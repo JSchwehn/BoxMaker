@@ -179,4 +179,49 @@ describe("partsForCrate joints", () => {
     expect(result.solids.length).toBeGreaterThan(result.parts.length);
     expect(result.fasteners).toHaveLength(0);
   });
+
+  it("cuts full-width walls and flared dovetail teeth", () => {
+    const result = partsForCrate(defaults, "outer", false, { kind: "dovetail", pinWidth: 12 });
+    expect(result.ok).toBe(true);
+    if (!result.ok) {
+      return;
+    }
+    expect(result.parts.find((part) => part.name === "front")?.size.x).toBe(200);
+    expect(result.fasteners).toHaveLength(0);
+    const teeth = result.solids.filter((part) => part.extrude);
+    expect(teeth.length).toBeGreaterThan(0);
+    const tail = teeth.find((part) => part.name === "front");
+    expect(tail?.extrude?.points).toBeDefined();
+    const xs = tail!.extrude!.points.map((point) => point.x);
+    expect(Math.min(...xs)).toBe(-100);
+    const atOuter = tail!.extrude!.points.filter((point) => point.x === -100).map((point) => point.y);
+    const atInner = tail!.extrude!.points.filter((point) => point.x === -92).map((point) => point.y);
+    expect(Math.max(...atOuter) - Math.min(...atOuter)).toBeGreaterThan(Math.max(...atInner) - Math.min(...atInner));
+  });
+
+  it("keeps the top and bottom outer edges straight with half pins", () => {
+    const result = partsForCrate(defaults, "outer", false, { kind: "dovetail", pinWidth: 12 });
+    expect(result.ok).toBe(true);
+    if (!result.ok) {
+      return;
+    }
+    const leftFront = result.solids.filter(
+      (part) => part.name === "left" && part.extrude && part.position.z === 150 / 2 - 8,
+    );
+    const ys = leftFront.flatMap((part) => part.extrude!.points.map((point) => point.y));
+    expect(Math.min(...ys)).toBe(8);
+    expect(Math.max(...ys)).toBe(120);
+    const bottom = leftFront.find((part) => part.extrude!.points.some((point) => point.y === 8));
+    const top = leftFront.find((part) => part.extrude!.points.some((point) => point.y === 120));
+    expect(bottom).toBeDefined();
+    expect(top).toBeDefined();
+    const bottomOuter = bottom!.extrude!.points.filter((point) => point.x === -100);
+    const bottomInner = bottom!.extrude!.points.filter((point) => point.x === -92);
+    expect(Math.min(...bottomOuter.map((point) => point.y))).toBe(8);
+    expect(Math.min(...bottomInner.map((point) => point.y))).toBe(8);
+    const topOuter = top!.extrude!.points.filter((point) => point.x === -100);
+    const topInner = top!.extrude!.points.filter((point) => point.x === -92);
+    expect(Math.max(...topOuter.map((point) => point.y))).toBe(120);
+    expect(Math.max(...topInner.map((point) => point.y))).toBe(120);
+  });
 });

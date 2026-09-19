@@ -13,6 +13,7 @@ describe("pdf export", () => {
   it("describes each joint type", () => {
     expect(jointLabel(defaultJoint)).toContain("Stumpf mit Schrauben");
     expect(jointLabel({ kind: "box", fingerWidth: 12 })).toContain("Fingerzinken");
+    expect(jointLabel({ kind: "dovetail", pinWidth: 12 })).toContain("Schwalbenschwanz");
   });
 
   it("writes a PDF with cut list and sketch", () => {

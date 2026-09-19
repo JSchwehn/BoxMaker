@@ -7,7 +7,7 @@ export type SavedCrate = {
   depth: number;
   wall: number;
   lid: boolean;
-  joint: "butt-screw" | "box";
+  joint: "butt-screw" | "box" | "dovetail";
   screwCount: number;
   screwDiameter: number;
   screwMargin: number;
@@ -33,7 +33,7 @@ export function parseSavedCrate(raw: string | null): SavedCrate | null {
     if (crate.measure !== "inner" && crate.measure !== "outer") {
       return null;
     }
-    if (crate.joint !== "butt-screw" && crate.joint !== "box") {
+    if (crate.joint !== "butt-screw" && crate.joint !== "box" && crate.joint !== "dovetail") {
       return null;
     }
     if (typeof crate.lid !== "boolean") {

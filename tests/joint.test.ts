@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fingerPlan, isPin, screwHeights, suggestScrewMargin, validateButtScrew } from "../src/joint";
+import { fingerPlan, isPin, screwHeights, suggestScrewMargin, validateButtScrew, validateDovetail } from "../src/joint";
 
 describe("fingerPlan", () => {
   it("uses an odd finger count so both ends are pins", () => {
@@ -31,6 +31,14 @@ describe("screw suggestions", () => {
     expect(suggestScrewMargin(8)).toBe(4);
     expect(suggestScrewMargin(12)).toBe(6);
     expect(suggestScrewMargin(9)).toBe(4.5);
+  });
+});
+
+describe("validateDovetail", () => {
+  it("accepts a normal crate and rejects a too-steep wall", () => {
+    expect(validateDovetail(8, 112, 12)).toBeNull();
+    expect(validateDovetail(8, 112, 0)).toBe("Zinkenbreite muss größer als 0 mm sein.");
+    expect(validateDovetail(40, 50, 12)).toBe("Schwalbenschwanz zu spitz für die Wandstärke. Zinkenbreite erhöhen.");
   });
 });
 
