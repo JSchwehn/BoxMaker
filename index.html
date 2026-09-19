@@ -65,7 +65,7 @@
             </label>
             <label>
               Randabstand (mm)
-              <input id="screw-margin" name="screw-margin" type="number" min="0" step="1" value="16" required />
+              <input id="screw-margin" name="screw-margin" type="number" min="0" step="0.5" value="4" required />
             </label>
           </div>
           <div id="config-box" class="joint-config" hidden>
@@ -81,11 +81,24 @@
           <input id="kerf" name="kerf" type="number" min="0" step="0.1" value="3" required />
         </label>
         <p id="error" class="error" hidden></p>
-        <button id="export-pdf" type="button" disabled>Schnittliste als PDF</button>
+        <div class="actions">
+          <button id="export-pdf" type="button" disabled>Schnittliste als PDF</button>
+          <button id="save-crate" type="button">Speichern</button>
+          <button id="clear-saved" type="button" class="secondary">Löschen</button>
+        </div>
         <section id="cut-list" class="cut-list" hidden></section>
       </form>
       <div class="stage">
-        <div id="viewport"></div>
+        <div class="view">
+          <div class="view-tabs" role="tablist">
+            <button type="button" id="tab-3d" role="tab" aria-selected="true" aria-controls="viewport">3D</button>
+            <button type="button" id="tab-drawing" role="tab" aria-selected="false" aria-controls="drawing">Zeichnung</button>
+          </div>
+          <div class="view-panels">
+            <div id="viewport" role="tabpanel" aria-labelledby="tab-3d"></div>
+            <div id="drawing" class="drawing" role="tabpanel" aria-labelledby="tab-drawing" hidden></div>
+          </div>
+        </div>
         <section id="sheet" class="sheet"></section>
       </div>
     </div>

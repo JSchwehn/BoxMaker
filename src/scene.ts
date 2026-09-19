@@ -13,9 +13,9 @@ const partMaterials: Record<CratePartName, THREE.MeshStandardMaterial> = {
 };
 
 const screwMaterial = new THREE.MeshStandardMaterial({
-  color: 0x3a3d42,
-  metalness: 0.6,
-  roughness: 0.35,
+  color: 0xc5cdd8,
+  metalness: 0.9,
+  roughness: 0.18,
 });
 
 const edgeMaterial = new THREE.LineBasicMaterial({ color: 0x222222 });
@@ -131,5 +131,5 @@ export function createScene(container: HTMLElement) {
   }
   tick();
 
-  return { setCrate };
+  return { setCrate, resize };
 }

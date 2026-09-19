@@ -33,7 +33,7 @@ Alle Werte in **mm**. Der Kasten steht auf y = 0.
 | Verbindung | `butt-screw` oder `box` | Stumpf mit Schrauben |
 | Schrauben pro Ecke | nur Stumpf | 3 |
 | Durchmesser | Schraube, mm | 4 |
-| Randabstand | Schraube oben/unten, mm | 16 |
+| Randabstand | Schraube oben/unten, mm | halbe Wandstärke (bei 8 mm: 4) |
 | Fingerbreite | Sollbreite der Fingerzinken, mm | 12 |
 
 Innenmaß: Außenbreite = Breite + 2 × Wandstärke, Außentiefe = Tiefe + 2 × Wandstärke, Außenhöhe = Höhe + Wandstärke (Boden), mit Deckel plus noch einmal Wandstärke.
@@ -42,7 +42,7 @@ Mit Deckel zählt die eingegebene Außenhöhe Boden, Hohlraum und Deckel. Ohne D
 
 Die Ecken der vier Wände teilen sich eine Verbindung:
 
-- **Stumpf mit Schrauben:** Längswände sitzen zwischen den Stirnwänden. Schrauben von außen durch die Stirn ins Hirnholz. Konfigurierbar: Anzahl pro Ecke, Durchmesser, Randabstand oben/unten.
+- **Stumpf mit Schrauben:** Längswände sitzen zwischen den Stirnwänden. Schrauben von außen durch die Stirn ins Hirnholz, in 3D silbrig. Anzahl pro Ecke und Durchmesser (Standard 4 mm) bleiben frei. Randabstand startet bei der halben Wandstärke (0,5 mm gerundet) und folgt, wenn die Wandstärke geändert wird; das Feld bleibt überschreibbar.
 - **Fingerzinken:** Alle vier Wände bis zur Außenkante, verzahnt. Die Fingerbreite wird auf eine ungerade Anzahl über die Wandhöhe verteilt; die Seitenwand beginnt mit Zapfen. Boden und Deckel bleiben stumpf aufgelegt.
 
 Die Schnittliste gruppiert gleiche Platten (Länge × Breite × Dicke, Länge = längste Kante). Bei Fingerzinken ist die Längswand so lang wie die Außenbreite. Leistenlänge = Summe aller Längen + `(Stückzahl − 1) × Schnittbreite`, als wären alle Teile hintereinander aus einer Leiste geschnitten.
@@ -53,10 +53,14 @@ Jede Seite hat eine eigene Farbe, gleich in 3D, Schnittliste und Zuschnitt: Bode
 
 Gültig nur wenn alle Maße > 0, Schnittbreite ≥ 0 und die **Außenmaße** die Wandstärke fassen: `2 × Wandstärke < Breite`, `2 × Wandstärke < Tiefe`, ohne Deckel `Wandstärke < Höhe`, mit Deckel `2 × Wandstärke < Höhe`. Sonst bleibt die 3D-Ansicht leer und das Formular zeigt eine kurze Meldung.
 
-Maus im Viewport: drehen, zoomen, verschieben. **Schnittliste als PDF** speichert die aktuelle Schnittliste und die Zuschnitt-Skizze als A4-Datei.
+Über dem Viewport liegen Tabs **3D** und **Zeichnung**. Die Zeichnung zeigt Isometrie, Front und Seite mit Außen-, Innen- und Wandmaßen in mm.
+
+Maus im Viewport: drehen, zoomen, verschieben. **Schnittliste als PDF** speichert die aktuelle Schnittliste und die Zuschnitt-Skizze auf der ersten A4-Seite, die technische Zeichnung auf einer zweiten Seite.
+
+**Speichern** legt die Formulareingaben im `localStorage` dieses Browsers ab; beim nächsten Öffnen kommen sie zurück. Der Button ist **grün**, solange das Formular vom letzten Stand abweicht, sonst **grau**. **Löschen** entfernt den Eintrag und setzt das Formular auf die Standardwerte.
 
 ## Grenzen
 
-Kein Server, kein Speichern im Browser, kein STL/STEP-Export. PDF nur für Schnittliste und Skizze. Der Deckel ist eine feste Platte, kein Scharnier. Verbindungen gelten für die vier vertikalen Ecken, nicht für Boden oder Deckel.
+Kein Server, kein STL/STEP-Export. PDF nur für Schnittliste, Skizze und Zeichnung. Der Deckel ist eine feste Platte, kein Scharnier. Verbindungen gelten für die vier vertikalen Ecken, nicht für Boden oder Deckel.
 
 Projektregeln: [`.cursor/rules/kiss-yagni.mdc`](.cursor/rules/kiss-yagni.mdc).

@@ -39,5 +39,6 @@ describe("pdf export", () => {
     const bytes = new Uint8Array(pdf.output("arraybuffer"));
     expect(String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3])).toBe("%PDF");
     expect(bytes.length).toBeGreaterThan(1000);
+    expect(pdf.getNumberOfPages()).toBe(2);
   });
 });

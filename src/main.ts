@@ -1,11 +1,13 @@
 import "./style.css";
-import { partsForCrate, type MeasureMode } from "./crate";
+import { partsForCrate, toOuterDims, type MeasureMode } from "./crate";
 import { colorForLabel, colorForPart, cssHex } from "./colors";
 import { cutListFromParts, nestItemsFromParts, stripLength, type CutItem } from "./cutlist";
-import { type Joint } from "./joint";
+import { makeDrawingDims, renderDrawingSvg } from "./drawing";
+import { suggestScrewMargin, type Joint } from "./joint";
 import { nestOnSheet, renderSheetSvg } from "./nest";
 import { createScene } from "./scene";
 import { downloadCutPdf, pdfFilename, type PdfModel } from "./pdf";
+import { parseSavedCrate, storageKey, stringifySavedCrate, isCrateDirty, type SavedCrate } from "./storage";
 
 function requiredElement<T extends HTMLElement>(selector: string): T {
   const element = document.querySelector<T>(selector);
@@ -21,9 +23,26 @@ const hintEl = requiredElement<HTMLParagraphElement>("#hint");
 const cutListEl = requiredElement<HTMLElement>("#cut-list");
 const sheetEl = requiredElement<HTMLElement>("#sheet");
 const exportButton = requiredElement<HTMLButtonElement>("#export-pdf");
+const saveButton = requiredElement<HTMLButtonElement>("#save-crate");
+const clearSavedButton = requiredElement<HTMLButtonElement>("#clear-saved");
 const viewport = requiredElement<HTMLDivElement>("#viewport");
+const drawingEl = requiredElement<HTMLElement>("#drawing");
+const tab3d = requiredElement<HTMLButtonElement>("#tab-3d");
+const tabDrawing = requiredElement<HTMLButtonElement>("#tab-drawing");
 const scene = createScene(viewport);
 let lastExport: PdfModel | null = null;
+let baseline: SavedCrate;
+
+function showView(name: "3d" | "drawing") {
+  const drawing = name === "drawing";
+  viewport.hidden = drawing;
+  drawingEl.hidden = !drawing;
+  tab3d.setAttribute("aria-selected", drawing ? "false" : "true");
+  tabDrawing.setAttribute("aria-selected", drawing ? "true" : "false");
+  if (!drawing) {
+    scene.resize();
+  }
+}
 
 function readNumber(id: string): number {
   return Number(requiredElement<HTMLInputElement>(`#${id}`).value);
@@ -61,6 +80,11 @@ function syncJointFields() {
   requiredElement<HTMLElement>("#config-box").hidden = kind !== "box";
 }
 
+function applyScrewSuggestions() {
+  const wall = readNumber("wall");
+  requiredElement<HTMLInputElement>("#screw-margin").value = formatMm(suggestScrewMargin(wall));
+}
+
 function formatMm(value: number): string {
   return String(Math.round(value * 1000) / 1000);
 }
@@ -90,13 +114,97 @@ function renderSheet(items: CutItem[], kerf: number) {
   return nested;
 }
 
+function renderDrawing(outer: { width: number; height: number; depth: number; wall: number }, lid: boolean) {
+  drawingEl.innerHTML = renderDrawingSvg(makeDrawingDims(outer, lid));
+}
+
 function clearSheet() {
   sheetEl.replaceChildren();
+}
+
+function clearDrawing() {
+  drawingEl.replaceChildren();
+}
+
+function readSaved(): SavedCrate {
+  return {
+    measure: readMeasureMode(),
+    width: readNumber("width"),
+    height: readNumber("height"),
+    depth: readNumber("depth"),
+    wall: readNumber("wall"),
+    lid: readLid(),
+    joint: readJointKind(),
+    screwCount: Math.round(readNumber("screw-count")),
+    screwDiameter: readNumber("screw-diameter"),
+    screwMargin: readNumber("screw-margin"),
+    fingerWidth: readNumber("finger-width"),
+    kerf: readNumber("kerf"),
+  };
+}
+
+function setRadio(name: string, value: string) {
+  const input = form.querySelector<HTMLInputElement>(`input[name="${name}"][value="${value}"]`);
+  if (input) {
+    input.checked = true;
+  }
+}
+
+function applySaved(saved: SavedCrate) {
+  setRadio("measure", saved.measure);
+  requiredElement<HTMLInputElement>("#width").value = formatMm(saved.width);
+  requiredElement<HTMLInputElement>("#height").value = formatMm(saved.height);
+  requiredElement<HTMLInputElement>("#depth").value = formatMm(saved.depth);
+  requiredElement<HTMLInputElement>("#wall").value = formatMm(saved.wall);
+  requiredElement<HTMLInputElement>("#lid").checked = saved.lid;
+  setRadio("joint", saved.joint);
+  requiredElement<HTMLInputElement>("#screw-count").value = String(saved.screwCount);
+  requiredElement<HTMLInputElement>("#screw-diameter").value = formatMm(saved.screwDiameter);
+  requiredElement<HTMLInputElement>("#screw-margin").value = formatMm(saved.screwMargin);
+  requiredElement<HTMLInputElement>("#finger-width").value = formatMm(saved.fingerWidth);
+  requiredElement<HTMLInputElement>("#kerf").value = formatMm(saved.kerf);
+}
+
+function readStore(): string | null {
+  try {
+    return localStorage.getItem(storageKey);
+  } catch {
+    return null;
+  }
+}
+
+function writeStore(value: string): boolean {
+  try {
+    localStorage.setItem(storageKey, value);
+    return true;
+  } catch {
+    errorEl.hidden = false;
+    errorEl.textContent = "Speichern im Browser nicht möglich.";
+    return false;
+  }
+}
+
+function removeStore() {
+  try {
+    localStorage.removeItem(storageKey);
+  } catch {
+    errorEl.hidden = false;
+    errorEl.textContent = "Löschen im Browser nicht möglich.";
+  }
 }
 
 function setExport(model: PdfModel | null) {
   lastExport = model;
   exportButton.disabled = model === null;
+}
+
+function syncSaveButton() {
+  saveButton.classList.toggle("dirty", isCrateDirty(readSaved(), baseline));
+}
+
+function markClean() {
+  baseline = readSaved();
+  syncSaveButton();
 }
 
 function update() {
@@ -128,7 +236,9 @@ function update() {
     cutListEl.hidden = true;
     cutListEl.replaceChildren();
     clearSheet();
+    clearDrawing();
     setExport(null);
+    syncSaveButton();
     return;
   }
 
@@ -139,13 +249,22 @@ function update() {
     cutListEl.hidden = true;
     cutListEl.replaceChildren();
     clearSheet();
+    clearDrawing();
     setExport(null);
+    syncSaveButton();
     return;
   }
 
   errorEl.hidden = true;
   errorEl.textContent = "";
   scene.setCrate({ solids: result.solids, fasteners: result.fasteners });
+  const dims = {
+    width: readNumber("width"),
+    height: readNumber("height"),
+    depth: readNumber("depth"),
+    wall: readNumber("wall"),
+  };
+  renderDrawing(toOuterDims(dims, mode, lid), lid);
   const listItems = cutListFromParts(result.parts);
   const nestItems = nestItemsFromParts(result.parts);
   renderCutList(listItems, kerf);
@@ -163,7 +282,13 @@ function update() {
     items: listItems,
     nest,
   });
+  syncSaveButton();
 }
+
+tab3d.addEventListener("click", () => showView("3d"));
+tabDrawing.addEventListener("click", () => showView("drawing"));
+
+requiredElement<HTMLInputElement>("#wall").addEventListener("input", applyScrewSuggestions);
 
 form.addEventListener("input", update);
 form.addEventListener("change", update);
@@ -177,7 +302,27 @@ form.addEventListener("click", (event) => {
     update();
   }
 });
+const saved = parseSavedCrate(readStore());
+if (saved) {
+  applySaved(saved);
+}
+markClean();
 update();
+
+saveButton.addEventListener("click", () => {
+  const crate = readSaved();
+  if (writeStore(stringifySavedCrate(crate))) {
+    baseline = crate;
+    syncSaveButton();
+  }
+});
+
+clearSavedButton.addEventListener("click", () => {
+  removeStore();
+  form.reset();
+  markClean();
+  update();
+});
 
 exportButton.addEventListener("click", () => {
   if (lastExport) {

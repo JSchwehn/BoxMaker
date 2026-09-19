@@ -18,8 +18,16 @@ export const defaultJoint: ButtScrewJoint = {
   kind: "butt-screw",
   screwCount: 3,
   screwDiameter: 4,
-  screwMargin: 16,
+  screwMargin: 4,
 };
+
+function roundHalfMm(value: number): number {
+  return Math.round(value * 2) / 2;
+}
+
+export function suggestScrewMargin(wall: number): number {
+  return roundHalfMm(wall / 2);
+}
 
 export type FingerPlan = {
   count: number;

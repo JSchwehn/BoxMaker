@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fingerPlan, isPin, screwHeights, validateButtScrew } from "../src/joint";
+import { fingerPlan, isPin, screwHeights, suggestScrewMargin, validateButtScrew } from "../src/joint";
 
 describe("fingerPlan", () => {
   it("uses an odd finger count so both ends are pins", () => {
@@ -23,6 +23,14 @@ describe("isPin", () => {
     expect(isPin(1, true)).toBe(false);
     expect(isPin(0, false)).toBe(false);
     expect(isPin(1, false)).toBe(true);
+  });
+});
+
+describe("screw suggestions", () => {
+  it("sets the margin to half the wall thickness, rounded to 0.5 mm", () => {
+    expect(suggestScrewMargin(8)).toBe(4);
+    expect(suggestScrewMargin(12)).toBe(6);
+    expect(suggestScrewMargin(9)).toBe(4.5);
   });
 });
 

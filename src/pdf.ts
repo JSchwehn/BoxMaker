@@ -1,7 +1,9 @@
 import { jsPDF } from "jspdf";
 import { colorForPart } from "./colors";
+import { toOuterDims } from "./crate";
 import type { CutItem } from "./cutlist";
 import { stripLength } from "./cutlist";
+import { layoutDrawing, makeDrawingDims, type DrawCmd } from "./drawing";
 import type { Joint } from "./joint";
 import type { NestResult } from "./nest";
 
@@ -102,10 +104,20 @@ export function createCutPdf(model: PdfModel): jsPDF {
 
   if (!model.nest.ok) {
     doc.text(model.nest.error, left, y);
-    return doc;
+  } else {
+    drawNestSketch(doc, model, left, right, y);
   }
 
+  drawDrawingPage(doc, model);
+  return doc;
+}
+
+function drawNestSketch(doc: jsPDF, model: PdfModel, left: number, right: number, y: number) {
   const nest = model.nest;
+  if (!nest.ok) {
+    return;
+  }
+
   const cuts = nest.cuts === 1 ? "1 Schnitt" : `${nest.cuts} Schnitte`;
   doc.text(
     `Multiplex ${formatMm(nest.sheet.width)} x ${formatMm(nest.sheet.height)} mm, ${cuts}, Schnittbreite ${formatMm(model.kerf)} mm`,
@@ -156,8 +168,71 @@ export function createCutPdf(model: PdfModel): jsPDF {
       });
     }
   }
+}
 
-  return doc;
+function drawCmd(doc: jsPDF, cmd: DrawCmd, ox: number, oy: number, scale: number) {
+  if (cmd.t === "line") {
+    doc.setDrawColor(27, 29, 33);
+    doc.setLineWidth(0.2);
+    doc.line(ox + cmd.x1 * scale, oy + cmd.y1 * scale, ox + cmd.x2 * scale, oy + cmd.y2 * scale);
+    return;
+  }
+  if (cmd.t === "poly") {
+    if (cmd.points.length < 2) {
+      return;
+    }
+    if (cmd.fill !== undefined) {
+      const [red, green, blue] = rgb(cmd.fill);
+      doc.setFillColor(red, green, blue);
+    }
+    doc.setDrawColor(27, 29, 33);
+    doc.setLineWidth(0.2);
+    const start = cmd.points[0];
+    const deltas: [number, number][] = [];
+    for (let i = 1; i < cmd.points.length; i++) {
+      deltas.push([
+        (cmd.points[i].x - cmd.points[i - 1].x) * scale,
+        (cmd.points[i].y - cmd.points[i - 1].y) * scale,
+      ]);
+    }
+    const last = cmd.points[cmd.points.length - 1];
+    deltas.push([(start.x - last.x) * scale, (start.y - last.y) * scale]);
+    doc.lines(deltas, ox + start.x * scale, oy + start.y * scale, [1, 1], cmd.fill === undefined ? "S" : "FD", true);
+    return;
+  }
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(8);
+  doc.setTextColor(27, 29, 33);
+  const align = cmd.anchor === "end" ? "right" : cmd.anchor === "start" ? "left" : "center";
+  doc.text(cmd.text, ox + cmd.x * scale, oy + cmd.y * scale, { align });
+}
+
+function drawDrawingPage(doc: jsPDF, model: PdfModel) {
+  doc.addPage();
+  const left = 14;
+  let y = 16;
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(16);
+  doc.setTextColor(27, 29, 33);
+  doc.text("Technische Zeichnung", left, y);
+  y += 8;
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(10);
+  doc.text("Isometrisch, Front, Seite. Maße in mm.", left, y);
+  y += 8;
+
+  const outer = toOuterDims(
+    { width: model.width, height: model.height, depth: model.depth, wall: model.wall },
+    model.measure,
+    model.lid,
+  );
+  const layout = layoutDrawing(makeDrawingDims(outer, model.lid));
+  const maxW = 182;
+  const maxH = 287 - y;
+  const scale = Math.min(maxW / layout.width, maxH / layout.height);
+  for (const cmd of layout.cmds) {
+    drawCmd(doc, cmd, left, y, scale);
+  }
 }
 
 export function downloadCutPdf(model: PdfModel) {
