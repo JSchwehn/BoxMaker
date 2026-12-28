@@ -26,23 +26,48 @@ function panelFromPart(part: CratePart): { length: number; width: number; thickn
 }
 
 export function cutListFromParts(parts: CratePart[]): CutItem[] {
-  const grouped = new Map<string, CutItem>();
+  const grouped = new Map<
+    string,
+    { labels: string[]; qty: number; length: number; width: number; thickness: number }
+  >();
 
   for (const part of parts) {
-    const name = partLabel[part.name];
+    const label = partLabel[part.name];
     const panel = panelFromPart(part);
-    const key = `${name}|${panel.length}|${panel.width}|${panel.thickness}`;
+    const key = `${panel.length}|${panel.width}|${panel.thickness}`;
     const existing = grouped.get(key);
     if (existing) {
       existing.qty += 1;
+      if (!existing.labels.includes(label)) {
+        existing.labels.push(label);
+      }
     } else {
-      grouped.set(key, { name, qty: 1, ...panel, part: part.name });
+      grouped.set(key, { labels: [label], qty: 1, ...panel });
     }
   }
 
-  return [...grouped.values()].sort(
-    (left, right) => labelOrder.indexOf(left.name) - labelOrder.indexOf(right.name),
+  const partByLabel = new Map<string, CratePartName>(
+    (Object.keys(partLabel) as CratePartName[]).map((name) => [partLabel[name], name]),
   );
+
+  return [...grouped.values()]
+    .map((group) => {
+      const labels = [...group.labels].sort(
+        (left, right) => labelOrder.indexOf(left) - labelOrder.indexOf(right),
+      );
+      return {
+        name: labels.join(", "),
+        qty: group.qty,
+        length: group.length,
+        width: group.width,
+        thickness: group.thickness,
+        part: partByLabel.get(labels[0]),
+      };
+    })
+    .sort(
+      (left, right) =>
+        labelOrder.indexOf(left.name.split(", ")[0]) - labelOrder.indexOf(right.name.split(", ")[0]),
+    );
 }
 
 export function nestItemsFromParts(parts: CratePart[]): CutItem[] {

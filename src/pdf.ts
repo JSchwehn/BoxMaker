@@ -84,7 +84,7 @@ export function createCutPdf(model: PdfModel): jsPDF {
       doc.rect(left, y - 3.2, 4, 4, "F");
     }
     doc.text(
-      `${item.qty} x ${item.name}   ${formatMm(item.length)} x ${formatMm(item.width)} x ${formatMm(item.thickness)} mm`,
+      `${item.qty} x ${formatMm(item.length)} x ${formatMm(item.width)} x ${formatMm(item.thickness)} mm   ${item.name}`,
       left + 7,
       y,
     );

@@ -164,11 +164,17 @@ button.secondary {
   font-size: 0.9rem;
 }
 
+.cut-list .swatches {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 3px;
+}
+
 .swatch {
   flex: 0 0 12px;
   width: 12px;
   height: 12px;
-  margin-top: 3px;
   border: 1px solid #2a2e35;
   border-radius: 2px;
 }

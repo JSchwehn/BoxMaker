@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { partsForCrate } from "../src/crate";
-import { cutListFromParts } from "../src/cutlist";
+import { nestItemsFromParts } from "../src/cutlist";
 import { nestOnSheet, SHEET_HEIGHT, SHEET_WIDTH } from "../src/nest";
 
 const defaults = { width: 200, height: 120, depth: 150, wall: 8 };
@@ -12,7 +12,7 @@ describe("nestOnSheet", () => {
     if (!crate.ok) {
       return;
     }
-    const nested = nestOnSheet(cutListFromParts(crate.parts), 3);
+    const nested = nestOnSheet(nestItemsFromParts(crate.parts), 3);
     expect(nested.ok).toBe(true);
     if (!nested.ok) {
       return;

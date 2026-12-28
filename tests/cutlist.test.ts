@@ -13,26 +13,21 @@ describe("cutListFromParts", () => {
     }
     expect(cutListFromParts(result.parts)).toEqual([
       { name: "Boden", qty: 1, length: 200, width: 150, thickness: 8, part: "floor" },
-      { name: "Links", qty: 1, length: 150, width: 112, thickness: 8, part: "left" },
-      { name: "Rechts", qty: 1, length: 150, width: 112, thickness: 8, part: "right" },
-      { name: "Vorne", qty: 1, length: 184, width: 112, thickness: 8, part: "front" },
-      { name: "Hinten", qty: 1, length: 184, width: 112, thickness: 8, part: "back" },
+      { name: "Links, Rechts", qty: 2, length: 150, width: 112, thickness: 8, part: "left" },
+      { name: "Vorne, Hinten", qty: 2, length: 184, width: 112, thickness: 8, part: "front" },
     ]);
   });
 
-  it("adds a lid row when the crate is closed", () => {
+  it("adds a lid to the floor row when both share the same size", () => {
     const result = partsForCrate(defaults, "outer", "overlay");
     expect(result.ok).toBe(true);
     if (!result.ok) {
       return;
     }
-    expect(cutListFromParts(result.parts).map((item) => item.name)).toEqual([
-      "Boden",
-      "Links",
-      "Rechts",
-      "Vorne",
-      "Hinten",
-      "Deckel",
+    expect(cutListFromParts(result.parts).map((item) => ({ name: item.name, qty: item.qty }))).toEqual([
+      { name: "Boden, Deckel", qty: 2 },
+      { name: "Links, Rechts", qty: 2 },
+      { name: "Vorne, Hinten", qty: 2 },
     ]);
   });
 });

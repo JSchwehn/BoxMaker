@@ -1,6 +1,6 @@
 import "./style.css";
 import { partsForCrate, toOuterDims, type LidKind, type MeasureMode } from "./crate";
-import { colorForLabel, colorForPart, cssHex } from "./colors";
+import { colorForLabel, cssHex } from "./colors";
 import { cutListFromParts, nestItemsFromParts, panelAreaM2, stripLength, type CutItem } from "./cutlist";
 import { makeDrawingDims, renderDrawingSvg } from "./drawing";
 import { suggestScrewMargin, type Joint } from "./joint";
@@ -117,8 +117,14 @@ function formatMm(value: number): string {
 function renderCutList(items: CutItem[], kerf: number) {
   const rows = items
     .map((item) => {
-      const color = cssHex(item.part ? colorForPart(item.part) : colorForLabel(item.name));
-      return `<li><span class="swatch" style="background:${color}"></span><span><strong>${item.qty}× ${item.name}</strong><br>${formatMm(item.length)} × ${formatMm(item.width)} × ${formatMm(item.thickness)} mm</span></li>`;
+      const swatches = item.name
+        .split(", ")
+        .map((label) => {
+          const color = cssHex(colorForLabel(label));
+          return `<span class="swatch" style="background:${color}"></span>`;
+        })
+        .join("");
+      return `<li><span class="swatches">${swatches}</span><span><strong>${item.qty}× ${formatMm(item.length)} × ${formatMm(item.width)} × ${formatMm(item.thickness)} mm</strong><br>${item.name}</span></li>`;
     })
     .join("");
   const total = stripLength(items, kerf);
