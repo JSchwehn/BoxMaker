@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { partsForCrate } from "../src/crate";
-import { cutListFromParts, stripLength } from "../src/cutlist";
+import { cutListFromParts, panelAreaM2, stripLength } from "../src/cutlist";
 
 const defaults = { width: 200, height: 120, depth: 150, wall: 8 };
 
@@ -21,7 +21,7 @@ describe("cutListFromParts", () => {
   });
 
   it("adds a lid row when the crate is closed", () => {
-    const result = partsForCrate(defaults, "outer", true);
+    const result = partsForCrate(defaults, "outer", "overlay");
     expect(result.ok).toBe(true);
     if (!result.ok) {
       return;
@@ -34,6 +34,15 @@ describe("cutListFromParts", () => {
       "Hinten",
       "Deckel",
     ]);
+  });
+});
+
+describe("panelAreaM2", () => {
+  it("sums length times width of every panel in square meters", () => {
+    expect(
+      panelAreaM2([{ name: "Boden", qty: 2, length: 1000, width: 500, thickness: 18 }]),
+    ).toBe(1);
+    expect(panelAreaM2([])).toBe(0);
   });
 });
 

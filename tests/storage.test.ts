@@ -7,7 +7,7 @@ const sample: SavedCrate = {
   height: 90,
   depth: 110,
   wall: 12,
-  lid: true,
+  lid: "overlay",
   joint: "box",
   screwCount: 2,
   screwDiameter: 4,
@@ -27,6 +27,11 @@ describe("saved crate", () => {
     expect(parseSavedCrate("{}")).toBeNull();
     expect(parseSavedCrate(JSON.stringify({ ...sample, measure: "side" }))).toBeNull();
     expect(parseSavedCrate(JSON.stringify({ ...sample, width: "200" }))).toBeNull();
+  });
+
+  it("reads the old boolean lid flag", () => {
+    expect(parseSavedCrate(JSON.stringify({ ...sample, lid: true }))?.lid).toBe("overlay");
+    expect(parseSavedCrate(JSON.stringify({ ...sample, lid: false }))?.lid).toBe("none");
   });
 
   it("flags a crate as dirty when a field changes", () => {

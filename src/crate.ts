@@ -11,6 +11,8 @@ import {
 
 export type MeasureMode = "outer" | "inner";
 
+export type LidKind = "none" | "overlay" | "inset";
+
 export type CrateDims = {
   width: number;
   height: number;
@@ -18,15 +20,16 @@ export type CrateDims = {
   wall: number;
 };
 
-export function toOuterDims(dims: CrateDims, mode: MeasureMode, lid = false): CrateDims {
+export function toOuterDims(dims: CrateDims, mode: MeasureMode, lid: LidKind = "none"): CrateDims {
   if (mode === "outer") {
     return dims;
   }
 
+  const closed = lid !== "none";
   return {
     width: dims.width + 2 * dims.wall,
     depth: dims.depth + 2 * dims.wall,
-    height: dims.height + dims.wall + (lid ? dims.wall : 0),
+    height: dims.height + dims.wall + (closed ? dims.wall : 0),
     wall: dims.wall,
   };
 }
@@ -205,7 +208,7 @@ function buttScrews(
 export function partsForCrate(
   dims: CrateDims,
   mode: MeasureMode = "outer",
-  lid = false,
+  lid: LidKind = "none",
   joint: Joint = defaultJoint,
 ): CrateResult {
   const { width, height, depth, wall } = toOuterDims(dims, mode, lid);
@@ -214,13 +217,18 @@ export function partsForCrate(
     return { ok: false, error: "Alle Maße müssen größer als 0 mm sein." };
   }
 
-  const minHeight = lid ? 2 * wall : wall;
+  const closed = lid !== "none";
+  const minHeight = closed ? 2 * wall : wall;
   if (!(2 * wall < width && 2 * wall < depth && minHeight < height)) {
     return { ok: false, error: "Wandstärke zu groß für die Außenmaße." };
   }
 
-  const wallHeight = height - wall - (lid ? wall : 0);
-  const wallY = wall + wallHeight / 2;
+  const endHeight = height - wall - (closed ? wall : 0);
+  const sideHeight = height - wall - (lid === "overlay" ? wall : 0);
+  const endY = wall + endHeight / 2;
+  const sideY = wall + sideHeight / 2;
+  const wallHeight = endHeight;
+  const wallY = endY;
   const wallBottom = wall;
   const innerWidth = width - 2 * wall;
   const leftX = -(width / 2 - wall / 2);
@@ -233,13 +241,29 @@ export function partsForCrate(
     size: { x: width, y: wall, z: depth },
     position: { x: 0, y: wall / 2, z: 0 },
   };
-  const lidPart: CratePart | null = lid
-    ? {
-        name: "lid",
-        size: { x: width, y: wall, z: depth },
-        position: { x: 0, y: height - wall / 2, z: 0 },
-      }
-    : null;
+  const lidPart: CratePart | null =
+    lid === "none"
+      ? null
+      : {
+          name: "lid",
+          size: { x: lid === "inset" ? innerWidth : width, y: wall, z: depth },
+          position: { x: 0, y: height - wall / 2, z: 0 },
+        };
+  const sideCaps: CratePart[] =
+    lid === "inset"
+      ? [
+          {
+            name: "left",
+            size: { x: wall, y: wall, z: depth },
+            position: { x: leftX, y: height - wall / 2, z: 0 },
+          },
+          {
+            name: "right",
+            size: { x: wall, y: wall, z: depth },
+            position: { x: rightX, y: height - wall / 2, z: 0 },
+          },
+        ]
+      : [];
 
   if (joint.kind === "box" || joint.kind === "dovetail") {
     const pinWidth = joint.kind === "box" ? joint.fingerWidth : joint.pinWidth;
@@ -256,23 +280,23 @@ export function partsForCrate(
 
     const left: CratePart = {
       name: "left",
-      size: { x: wall, y: wallHeight, z: depth },
-      position: { x: leftX, y: wallY, z: 0 },
+      size: { x: wall, y: sideHeight, z: depth },
+      position: { x: leftX, y: sideY, z: 0 },
     };
     const right: CratePart = {
       name: "right",
-      size: { x: wall, y: wallHeight, z: depth },
-      position: { x: rightX, y: wallY, z: 0 },
+      size: { x: wall, y: sideHeight, z: depth },
+      position: { x: rightX, y: sideY, z: 0 },
     };
     const front: CratePart = {
       name: "front",
-      size: { x: width, y: wallHeight, z: wall },
-      position: { x: 0, y: wallY, z: frontZ },
+      size: { x: width, y: endHeight, z: wall },
+      position: { x: 0, y: endY, z: frontZ },
     };
     const back: CratePart = {
       name: "back",
-      size: { x: width, y: wallHeight, z: wall },
-      position: { x: 0, y: wallY, z: backZ },
+      size: { x: width, y: endHeight, z: wall },
+      position: { x: 0, y: endY, z: backZ },
     };
 
     const parts = [floor, left, right, front, back];
@@ -382,6 +406,7 @@ export function partsForCrate(
               span: width,
             }),
           ];
+    solids.push(...sideCaps);
     if (lidPart) {
       solids.push(lidPart);
     }
@@ -396,23 +421,23 @@ export function partsForCrate(
 
   const left: CratePart = {
     name: "left",
-    size: { x: wall, y: wallHeight, z: depth },
-    position: { x: leftX, y: wallY, z: 0 },
+    size: { x: wall, y: sideHeight, z: depth },
+    position: { x: leftX, y: sideY, z: 0 },
   };
   const right: CratePart = {
     name: "right",
-    size: { x: wall, y: wallHeight, z: depth },
-    position: { x: rightX, y: wallY, z: 0 },
+    size: { x: wall, y: sideHeight, z: depth },
+    position: { x: rightX, y: sideY, z: 0 },
   };
   const front: CratePart = {
     name: "front",
-    size: { x: innerWidth, y: wallHeight, z: wall },
-    position: { x: 0, y: wallY, z: frontZ },
+    size: { x: innerWidth, y: endHeight, z: wall },
+    position: { x: 0, y: endY, z: frontZ },
   };
   const back: CratePart = {
     name: "back",
-    size: { x: innerWidth, y: wallHeight, z: wall },
-    position: { x: 0, y: wallY, z: backZ },
+    size: { x: innerWidth, y: endHeight, z: wall },
+    position: { x: 0, y: endY, z: backZ },
   };
 
   const parts = [floor, left, right, front, back];

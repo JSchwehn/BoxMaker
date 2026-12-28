@@ -13,4 +13,11 @@ describe("GitHub Pages", () => {
     expect(workflow).toContain("actions/upload-pages-artifact@v5");
     expect(workflow).toContain("actions/deploy-pages@v5");
   });
+
+  it("exposes build and GitHub Pages publish from the Makefile", () => {
+    const makefile = readFileSync("Makefile", "utf8");
+    expect(makefile).toContain("npm run build");
+    expect(makefile).toContain("git push $(GITHUB_REMOTE) HEAD:main");
+    expect(makefile).toContain("jschwehn.github.io/BoxMaker");
+  });
 });

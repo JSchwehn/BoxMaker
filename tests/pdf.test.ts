@@ -27,7 +27,7 @@ describe("pdf export", () => {
     const pdf = createCutPdf({
       filename: pdfFilename(200, 120, 150),
       measure: "outer",
-      lid: false,
+      lid: "none",
       width: 200,
       height: 120,
       depth: 150,

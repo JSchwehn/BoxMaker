@@ -1,6 +1,6 @@
 # boxMaker
 
-Web-App für einen Kasten: Maße und Wandstärke eingeben, das Stück erscheint live in 3D. Über **Außenmaße** / **Innenmaße** gilt Breite, Höhe und Tiefe als außen oder innen. **Deckel erzeugen** schließt den Kasten oben mit einer Platte in Wandstärke. Die **Eckenverbindung** ist wählbar: Stumpf mit Schrauben, Fingerzinken oder Schwalbenschwanz, jeweils mit eigener Konfiguration.
+Web-App für einen Kasten: Maße und Wandstärke eingeben, das Stück erscheint live in 3D. Über **Außenmaße** / **Innenmaße** gilt Breite, Höhe und Tiefe als außen oder innen. **Deckel erzeugen** schließt den Kasten oben mit einer Platte in Wandstärke, **aufgelegt** auf allen vier Wänden oder **eingelassen** zwischen den Seitenwänden (liegt nur auf Vorne und Hinten). Die **Eckenverbindung** ist wählbar: Stumpf mit Schrauben, Fingerzinken oder Schwalbenschwanz, jeweils mit eigener Konfiguration.
 
 ## Start
 
@@ -29,7 +29,14 @@ Hostname: `box.ldk.net`. DNS A/AAAA auf den Traefik-Host zeigen. Compose startet
 
 ## GitHub Pages
 
-Der Vite-`base` ist `./`, damit Assets auch unter `/BoxMaker/` laden. Bei Push auf `main` baut GitHub Actions `dist` und veröffentlicht unter [https://jschwehn.github.io/BoxMaker/](https://jschwehn.github.io/BoxMaker/).
+Der Vite-`base` ist `./`, damit Assets auch unter `/BoxMaker/` laden. Bei Push auf `main` am Remote `github` baut GitHub Actions `dist` und veröffentlicht unter [https://jschwehn.github.io/BoxMaker/](https://jschwehn.github.io/BoxMaker/).
+
+```bash
+make build      # Production-Build nach dist/
+make publish    # Tests, Build, git push github HEAD:main
+```
+
+`make publish` committet nichts. Offene Änderungen vorher selbst committen. Remote: `github` → `git@github.com:JSchwehn/BoxMaker.git`.
 
 Pages einmal aktivieren: [Settings → Pages](https://github.com/JSchwehn/BoxMaker/settings/pages), Quelle **GitHub Actions**. Ohne das schlägt der Deploy-Job mit 404 fehl; danach den Workflow erneut starten.
 
@@ -44,7 +51,7 @@ Alle Werte in **mm**. Der Kasten steht auf y = 0.
 | Höhe | Y außen bzw. innen | 120 |
 | Tiefe | Z außen bzw. innen | 150 |
 | Wandstärke | Boden, Wände, Deckel | 8 |
-| Deckel | Platte oben, gleiche Stärke wie die Wand | aus |
+| Deckel | keine, aufgelegt oder eingelassen | aus |
 | Schnittbreite | Sägeblattbreite / Kerf zwischen zwei Teilen | 3 |
 | Verbindung | `butt-screw`, `box` oder `dovetail` | Stumpf mit Schrauben |
 | Schrauben pro Ecke | nur Stumpf | 3 |
@@ -54,15 +61,15 @@ Alle Werte in **mm**. Der Kasten steht auf y = 0.
 
 Innenmaß: Außenbreite = Breite + 2 × Wandstärke, Außentiefe = Tiefe + 2 × Wandstärke, Außenhöhe = Höhe + Wandstärke (Boden), mit Deckel plus noch einmal Wandstärke.
 
-Mit Deckel zählt die eingegebene Außenhöhe Boden, Hohlraum und Deckel. Ohne Deckel endet die Höhe an der Wandoberkante.
+Mit Deckel zählt die eingegebene Außenhöhe Boden, Hohlraum und Deckel. Ohne Deckel endet die Höhe an der Wandoberkante. **Aufgelegt:** der Deckel liegt auf allen vier Wänden, alle Wände sind um die Deckelstärke kürzer. **Eingelassen:** nur Vorne und Hinten tragen den Deckel; Links und Rechts gehen bis zur Außenoberkante und umfassen ihn, der Deckel ist so breit wie das Innenmaß.
 
 Die Ecken der vier Wände teilen sich eine Verbindung:
 
 - **Stumpf mit Schrauben:** Längswände sitzen zwischen den Stirnwänden. Schrauben von außen durch die Stirn ins Hirnholz, in 3D silbrig. Anzahl pro Ecke und Durchmesser (Standard 4 mm) bleiben frei. Randabstand startet bei der halben Wandstärke (0,5 mm gerundet) und folgt, wenn die Wandstärke geändert wird; das Feld bleibt überschreibbar.
-- **Fingerzinken:** Alle vier Wände bis zur Außenkante, verzahnt. Die Fingerbreite wird auf eine ungerade Anzahl über die Wandhöhe verteilt; die Seitenwand beginnt mit Zapfen. Boden und Deckel bleiben stumpf aufgelegt.
-- **Schwalbenschwanz:** Gleiches Raster wie Fingerzinken, Zinken trapezförmig mit Steigung **1:6**. Die Stirnwände (links/rechts) tragen die Zapfen, Vorne und Hinten die Schwalben. Oben und unten liegen **halbe Zapfen**, damit die Außenkante der Wand gerade bleibt. Boden und Deckel bleiben stumpf aufgelegt.
+- **Fingerzinken:** Alle vier Wände bis zur Außenkante, verzahnt. Die Fingerbreite wird auf eine ungerade Anzahl über die Wandhöhe verteilt; die Seitenwand beginnt mit Zapfen. Boden und Deckel bleiben stumpf. Bei eingelassenem Deckel sitzen die Zinken nur auf der gemeinsamen Höhe von Vorne/Hinten.
+- **Schwalbenschwanz:** Gleiches Raster wie Fingerzinken, Zinken trapezförmig mit Steigung **1:6**. Die Stirnwände (links/rechts) tragen die Zapfen, Vorne und Hinten die Schwalben. Oben und unten liegen **halbe Zapfen**, damit die Außenkante der Wand gerade bleibt. Boden und Deckel bleiben stumpf. Bei eingelassenem Deckel sitzen die Zinken nur auf der gemeinsamen Höhe von Vorne/Hinten.
 
-Die Schnittliste gruppiert gleiche Platten (Länge × Breite × Dicke, Länge = längste Kante). Bei Fingerzinken und Schwalbenschwanz ist die Längswand so lang wie die Außenbreite. Leistenlänge = Summe aller Längen + `(Stückzahl − 1) × Schnittbreite`, als wären alle Teile hintereinander aus einer Leiste geschnitten.
+Die Schnittliste gruppiert gleiche Platten (Länge × Breite × Dicke, Länge = längste Kante). Bei Fingerzinken und Schwalbenschwanz ist die Längswand so lang wie die Außenbreite. Leistenlänge = Summe aller Längen + `(Stückzahl − 1) × Schnittbreite`, als wären alle Teile hintereinander aus einer Leiste geschnitten. Fläche = Summe `Stückzahl × Länge × Breite` in m² (Plattenfläche, ohne Schnittverlust).
 
 Unter dem 3D-Modell liegt die **Zuschnitt-Skizze** auf einer Standard-Multiplexplatte **2500 × 1250 mm**. Die Teile werden in Streifen gleicher Höhe gelegt (Drehung 90° erlaubt), damit möglichst wenige durchgehende Schnitte nötig sind. Zwischen den Teilen liegt die Schnittbreite.
 
@@ -78,6 +85,6 @@ Maus im Viewport: drehen, zoomen, verschieben. **Standardansicht** setzt Kamera 
 
 ## Grenzen
 
-Kein Server, kein STL/STEP-Export. PDF nur für Schnittliste, Skizze und Zeichnung. Der Deckel ist eine feste Platte, kein Scharnier. Verbindungen gelten für die vier vertikalen Ecken, nicht für Boden oder Deckel.
+Kein Server, kein STL/STEP-Export. PDF nur für Schnittliste, Skizze und Zeichnung. Der Deckel ist eine feste Platte, kein Scharnier. Verbindungen gelten für die vier vertikalen Ecken, nicht für Boden oder Deckel. Ein eingelassener Deckel hat kein Extra-Spiel zur Seite.
 
 Projektregeln: [`.cursor/rules/kiss-yagni.mdc`](.cursor/rules/kiss-yagni.mdc).

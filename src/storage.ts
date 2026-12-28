@@ -1,3 +1,5 @@
+import type { LidKind } from "./crate";
+
 export const storageKey = "boxmaker";
 
 export type SavedCrate = {
@@ -6,7 +8,7 @@ export type SavedCrate = {
   height: number;
   depth: number;
   wall: number;
-  lid: boolean;
+  lid: LidKind;
   joint: "butt-screw" | "box" | "dovetail";
   screwCount: number;
   screwDiameter: number;
@@ -36,7 +38,15 @@ export function parseSavedCrate(raw: string | null): SavedCrate | null {
     if (crate.joint !== "butt-screw" && crate.joint !== "box" && crate.joint !== "dovetail") {
       return null;
     }
-    if (typeof crate.lid !== "boolean") {
+    const lid: LidKind | null =
+      crate.lid === true
+        ? "overlay"
+        : crate.lid === false
+          ? "none"
+          : crate.lid === "none" || crate.lid === "overlay" || crate.lid === "inset"
+            ? crate.lid
+            : null;
+    if (!lid) {
       return null;
     }
     if (
@@ -58,7 +68,7 @@ export function parseSavedCrate(raw: string | null): SavedCrate | null {
       height: crate.height,
       depth: crate.depth,
       wall: crate.wall,
-      lid: crate.lid,
+      lid,
       joint: crate.joint,
       screwCount: crate.screwCount,
       screwDiameter: crate.screwDiameter,

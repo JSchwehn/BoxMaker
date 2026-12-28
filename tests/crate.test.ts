@@ -92,7 +92,7 @@ describe("partsForCrate", () => {
 describe("toOuterDims", () => {
   it("keeps outer dimensions unchanged", () => {
     expect(toOuterDims(defaults, "outer")).toEqual(defaults);
-    expect(toOuterDims(defaults, "outer", true)).toEqual(defaults);
+    expect(toOuterDims(defaults, "outer", "overlay")).toEqual(defaults);
   });
 
   it("adds wall thickness to inner width, depth and height", () => {
@@ -103,7 +103,7 @@ describe("toOuterDims", () => {
 
   it("adds floor and lid thickness to inner height when lid is on", () => {
     expect(
-      toOuterDims({ width: 184, height: 104, depth: 134, wall: 8 }, "inner", true),
+      toOuterDims({ width: 184, height: 104, depth: 134, wall: 8 }, "inner", "overlay"),
     ).toEqual(defaults);
   });
 });
@@ -118,7 +118,7 @@ describe("partsForCrate with inner measures", () => {
 
 describe("partsForCrate with lid", () => {
   it("adds a lid on top and shortens the walls", () => {
-    const result = partsForCrate(defaults, "outer", true);
+    const result = partsForCrate(defaults, "outer", "overlay");
     expect(result.ok).toBe(true);
     if (!result.ok) {
       return;
@@ -144,18 +144,37 @@ describe("partsForCrate with lid", () => {
   });
 
   it("matches inner sizes plus lid to the same outer crate", () => {
-    const outer = partsForCrate(defaults, "outer", true);
+    const outer = partsForCrate(defaults, "outer", "overlay");
     const inner = partsForCrate(
       { width: 184, height: 104, depth: 134, wall: 8 },
       "inner",
-      true,
+      "overlay",
     );
     expect(inner).toEqual(outer);
   });
 
   it("rejects a wall that leaves no cavity under the lid", () => {
-    const result = partsForCrate({ width: 200, height: 16, depth: 150, wall: 8 }, "outer", true);
+    const result = partsForCrate({ width: 200, height: 16, depth: 150, wall: 8 }, "outer", "overlay");
     expect(result.ok).toBe(false);
+  });
+
+  it("drops the lid between the side walls and keeps them full height", () => {
+    const result = partsForCrate(defaults, "outer", "inset");
+    expect(result.ok).toBe(true);
+    if (!result.ok) {
+      return;
+    }
+    expect(result.parts.find((part) => part.name === "left")).toEqual({
+      name: "left",
+      size: { x: 8, y: 112, z: 150 },
+      position: { x: -96, y: 64, z: 0 },
+    });
+    expect(result.parts.find((part) => part.name === "front")?.size.y).toBe(104);
+    expect(result.parts.find((part) => part.name === "lid")).toEqual({
+      name: "lid",
+      size: { x: 184, y: 8, z: 150 },
+      position: { x: 0, y: 116, z: 0 },
+    });
   });
 });
 
@@ -170,7 +189,7 @@ describe("partsForCrate joints", () => {
   });
 
   it("makes long walls full width for a box joint", () => {
-    const result = partsForCrate(defaults, "outer", false, { kind: "box", fingerWidth: 12 });
+    const result = partsForCrate(defaults, "outer", "none", { kind: "box", fingerWidth: 12 });
     expect(result.ok).toBe(true);
     if (!result.ok) {
       return;
@@ -181,7 +200,7 @@ describe("partsForCrate joints", () => {
   });
 
   it("cuts full-width walls and flared dovetail teeth", () => {
-    const result = partsForCrate(defaults, "outer", false, { kind: "dovetail", pinWidth: 12 });
+    const result = partsForCrate(defaults, "outer", "none", { kind: "dovetail", pinWidth: 12 });
     expect(result.ok).toBe(true);
     if (!result.ok) {
       return;
@@ -200,7 +219,7 @@ describe("partsForCrate joints", () => {
   });
 
   it("keeps the top and bottom outer edges straight with half pins", () => {
-    const result = partsForCrate(defaults, "outer", false, { kind: "dovetail", pinWidth: 12 });
+    const result = partsForCrate(defaults, "outer", "none", { kind: "dovetail", pinWidth: 12 });
     expect(result.ok).toBe(true);
     if (!result.ok) {
       return;

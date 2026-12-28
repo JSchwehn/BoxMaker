@@ -1,12 +1,12 @@
 import { cssHex, partColors } from "./colors";
-import type { CrateDims } from "./crate";
+import type { CrateDims, LidKind } from "./crate";
 
 export type DrawingDims = {
   width: number;
   height: number;
   depth: number;
   wall: number;
-  lid: boolean;
+  lid: LidKind;
   innerWidth: number;
   innerDepth: number;
   innerHeight: number;
@@ -27,7 +27,8 @@ function formatMm(value: number): string {
   return String(Math.round(value * 1000) / 1000);
 }
 
-export function makeDrawingDims(outer: CrateDims, lid: boolean): DrawingDims {
+export function makeDrawingDims(outer: CrateDims, lid: LidKind): DrawingDims {
+  const closed = lid !== "none";
   return {
     width: outer.width,
     height: outer.height,
@@ -36,7 +37,7 @@ export function makeDrawingDims(outer: CrateDims, lid: boolean): DrawingDims {
     lid,
     innerWidth: outer.width - 2 * outer.wall,
     innerDepth: outer.depth - 2 * outer.wall,
-    innerHeight: outer.height - outer.wall - (lid ? outer.wall : 0),
+    innerHeight: outer.height - outer.wall - (closed ? outer.wall : 0),
   };
 }
 
@@ -90,7 +91,7 @@ function elevation(
   innerW: number,
   innerH: number,
   wall: number,
-  lid: boolean,
+  lid: LidKind,
   fill: number,
 ): DrawCmd[] {
   const target = 170;
@@ -103,7 +104,7 @@ function elevation(
   const ox = 0;
   const oy = 16;
   const innerX = ox + wallS;
-  const innerY = oy + (lid ? wallS : 0);
+  const innerY = oy + (lid !== "none" ? wallS : 0);
   const cmds: DrawCmd[] = [];
 
   cmds.push({
@@ -133,7 +134,7 @@ function elevation(
   dimV(cmds, ox + w, oy, h, boxH, 22);
   dimV(cmds, ox + w, innerY, innerHS, innerH, 52);
   dimH(cmds, ox, oy + h / 2, wallS, wall, -18);
-  if (lid) {
+  if (lid !== "none") {
     dimV(cmds, ox + wallS / 2, oy, wallS, wall, -18);
   }
 
@@ -166,13 +167,21 @@ function isometric(dims: DrawingDims): DrawCmd[] {
   const h = dims.height * s;
   const d = dims.depth * s;
   const t = dims.wall * s;
+  const hf = h - t;
   const to = (x: number, y: number, z: number) => isoProject(x, y, z);
   const cmds: DrawCmd[] = [];
 
-  if (dims.lid) {
+  if (dims.lid === "overlay") {
     face(cmds, to, [[w, 0, 0], [w, 0, d], [w, h, d], [w, h, 0]], partColors.right);
     face(cmds, to, [[0, h, 0], [w, h, 0], [w, h, d], [0, h, d]], partColors.lid);
     face(cmds, to, [[0, 0, 0], [w, 0, 0], [w, h, 0], [0, h, 0]], partColors.front);
+  } else if (dims.lid === "inset") {
+    face(cmds, to, [[w, 0, 0], [w, 0, d], [w, h, d], [w, h, 0]], partColors.right);
+    face(cmds, to, [[0, 0, 0], [w, 0, 0], [w, hf, 0], [0, hf, 0]], partColors.front);
+    face(cmds, to, [[0, hf, 0], [t, hf, 0], [t, h, 0], [0, h, 0]], partColors.left);
+    face(cmds, to, [[w - t, hf, 0], [w, hf, 0], [w, h, 0], [w - t, h, 0]], partColors.right);
+    face(cmds, to, [[t, hf, 0], [w - t, hf, 0], [w - t, h, 0], [t, h, 0]], partColors.lid);
+    face(cmds, to, [[t, h, 0], [w - t, h, 0], [w - t, h, d], [t, h, d]], partColors.lid);
   } else {
     face(cmds, to, [[t, t, t], [t, t, d - t], [t, h, d - t], [t, h, t]], partColors.left);
     face(cmds, to, [[t, t, d - t], [w - t, t, d - t], [w - t, h, d - t], [t, h, d - t]], partColors.back);
@@ -185,7 +194,8 @@ function isometric(dims: DrawingDims): DrawCmd[] {
     face(cmds, to, [[0, h, t], [t, h, t], [t, h, d - t], [0, h, d - t]], partColors.left);
   }
 
-  const edges: [number, number, number, number, number, number][] = dims.lid
+  const edges: [number, number, number, number, number, number][] =
+    dims.lid === "overlay"
     ? [
         [0, 0, 0, w, 0, 0],
         [w, 0, 0, w, 0, d],
@@ -195,6 +205,23 @@ function isometric(dims: DrawingDims): DrawCmd[] {
         [w, h, 0, w, h, d],
         [w, h, d, 0, h, d],
         [0, h, d, 0, h, 0],
+      ]
+    : dims.lid === "inset"
+    ? [
+        [0, 0, 0, w, 0, 0],
+        [w, 0, 0, w, 0, d],
+        [w, 0, 0, w, h, 0],
+        [w, 0, d, w, h, d],
+        [0, h, 0, t, h, 0],
+        [w - t, h, 0, w, h, 0],
+        [w, h, 0, w, h, d],
+        [0, hf, 0, w, hf, 0],
+        [t, hf, 0, t, h, 0],
+        [w - t, hf, 0, w - t, h, 0],
+        [t, h, 0, w - t, h, 0],
+        [t, h, 0, t, h, d],
+        [w - t, h, 0, w - t, h, d],
+        [t, h, d, w - t, h, d],
       ]
     : [
         [0, 0, 0, w, 0, 0],

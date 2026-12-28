@@ -1,7 +1,7 @@
 import "./style.css";
-import { partsForCrate, toOuterDims, type MeasureMode } from "./crate";
+import { partsForCrate, toOuterDims, type LidKind, type MeasureMode } from "./crate";
 import { colorForLabel, colorForPart, cssHex } from "./colors";
-import { cutListFromParts, nestItemsFromParts, stripLength, type CutItem } from "./cutlist";
+import { cutListFromParts, nestItemsFromParts, panelAreaM2, stripLength, type CutItem } from "./cutlist";
 import { makeDrawingDims, renderDrawingSvg } from "./drawing";
 import { suggestScrewMargin, type Joint } from "./joint";
 import { nestOnSheet, renderSheetSvg } from "./nest";
@@ -54,8 +54,16 @@ function readMeasureMode(): MeasureMode {
   return selected?.value === "inner" ? "inner" : "outer";
 }
 
-function readLid(): boolean {
-  return requiredElement<HTMLInputElement>("#lid").checked;
+function readLid(): LidKind {
+  if (!requiredElement<HTMLInputElement>("#lid").checked) {
+    return "none";
+  }
+  const selected = form.querySelector<HTMLInputElement>('input[name="lid-style"]:checked');
+  return selected?.value === "inset" ? "inset" : "overlay";
+}
+
+function syncLidFields() {
+  requiredElement<HTMLElement>("#config-lid").hidden = !requiredElement<HTMLInputElement>("#lid").checked;
 }
 
 function readJointKind(): Joint["kind"] {
@@ -114,8 +122,9 @@ function renderCutList(items: CutItem[], kerf: number) {
     })
     .join("");
   const total = stripLength(items, kerf);
+  const area = panelAreaM2(items);
   cutListEl.hidden = false;
-  cutListEl.innerHTML = `<h2>Schnittliste</h2><ul>${rows}</ul><p class="total">Leistenlänge inkl. Schnittbreite: ${formatMm(total)} mm</p>`;
+  cutListEl.innerHTML = `<h2>Schnittliste</h2><ul>${rows}</ul><p class="total">Leistenlänge inkl. Schnittbreite: ${formatMm(total)} mm</p><p class="total">Fläche: ${formatMm(area)} m²</p>`;
 }
 
 function renderSheet(items: CutItem[], kerf: number) {
@@ -131,7 +140,7 @@ function renderSheet(items: CutItem[], kerf: number) {
   return nested;
 }
 
-function renderDrawing(outer: { width: number; height: number; depth: number; wall: number }, lid: boolean) {
+function renderDrawing(outer: { width: number; height: number; depth: number; wall: number }, lid: LidKind) {
   drawingEl.innerHTML = renderDrawingSvg(makeDrawingDims(outer, lid));
 }
 
@@ -173,7 +182,8 @@ function applySaved(saved: SavedCrate) {
   requiredElement<HTMLInputElement>("#height").value = formatMm(saved.height);
   requiredElement<HTMLInputElement>("#depth").value = formatMm(saved.depth);
   requiredElement<HTMLInputElement>("#wall").value = formatMm(saved.wall);
-  requiredElement<HTMLInputElement>("#lid").checked = saved.lid;
+  requiredElement<HTMLInputElement>("#lid").checked = saved.lid !== "none";
+  setRadio("lid-style", saved.lid === "inset" ? "inset" : "overlay");
   setRadio("joint", saved.joint);
   requiredElement<HTMLInputElement>("#screw-count").value = String(saved.screwCount);
   requiredElement<HTMLInputElement>("#screw-diameter").value = formatMm(saved.screwDiameter);
@@ -226,12 +236,14 @@ function markClean() {
 
 function update() {
   syncJointFields();
+  syncLidFields();
   const mode = readMeasureMode();
   const lid = readLid();
   const kerf = readNumber("kerf");
   const joint = readJoint();
   const measure = mode === "inner" ? "Innenmaße" : "Außenmaße";
-  const top = lid ? "Mit Deckel." : "Oben offen.";
+  const top =
+    lid === "overlay" ? "Mit Deckel, aufgelegt." : lid === "inset" ? "Mit Deckel, eingelassen." : "Oben offen.";
   hintEl.textContent = `${measure} in Millimeter. ${top}`;
 
   const result = partsForCrate(
@@ -315,6 +327,7 @@ form.addEventListener("click", (event) => {
     event.target instanceof HTMLInputElement &&
     (event.target.name === "measure" ||
       event.target.name === "lid" ||
+      event.target.name === "lid-style" ||
       event.target.name === "joint")
   ) {
     update();

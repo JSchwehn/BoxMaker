@@ -54,6 +54,14 @@ export function nestItemsFromParts(parts: CratePart[]): CutItem[] {
   }));
 }
 
+export function panelAreaM2(items: CutItem[]): number {
+  let mm2 = 0;
+  for (const item of items) {
+    mm2 += item.qty * item.length * item.width;
+  }
+  return mm2 / 1_000_000;
+}
+
 export function stripLength(items: CutItem[], kerf: number): number {
   let totalQty = 0;
   let totalLength = 0;

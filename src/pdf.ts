@@ -1,8 +1,8 @@
 import { jsPDF } from "jspdf";
 import { colorForPart } from "./colors";
-import { toOuterDims } from "./crate";
+import { toOuterDims, type LidKind } from "./crate";
 import type { CutItem } from "./cutlist";
-import { stripLength } from "./cutlist";
+import { panelAreaM2, stripLength } from "./cutlist";
 import { layoutDrawing, makeDrawingDims, type DrawCmd } from "./drawing";
 import type { Joint } from "./joint";
 import type { NestResult } from "./nest";
@@ -10,7 +10,7 @@ import type { NestResult } from "./nest";
 export type PdfModel = {
   filename: string;
   measure: "inner" | "outer";
-  lid: boolean;
+  lid: LidKind;
   width: number;
   height: number;
   depth: number;
@@ -59,7 +59,7 @@ export function createCutPdf(model: PdfModel): jsPDF {
   const meta = [
     `Maße: ${model.measure === "inner" ? "innen" : "außen"}`,
     `Breite ${formatMm(model.width)} x Höhe ${formatMm(model.height)} x Tiefe ${formatMm(model.depth)} mm, Wand ${formatMm(model.wall)} mm`,
-    `Deckel: ${model.lid ? "ja" : "nein"}`,
+    `Deckel: ${model.lid === "overlay" ? "aufgelegt" : model.lid === "inset" ? "eingelassen" : "nein"}`,
     `Verbindung: ${jointLabel(model.joint)}`,
     `Schnittbreite ${formatMm(model.kerf)} mm`,
   ];
@@ -96,6 +96,8 @@ export function createCutPdf(model: PdfModel): jsPDF {
     left,
     y,
   );
+  y += 6;
+  doc.text(`Fläche: ${formatMm(panelAreaM2(model.items))} m²`, left, y);
   y += 10;
 
   doc.setFont("helvetica", "bold");
